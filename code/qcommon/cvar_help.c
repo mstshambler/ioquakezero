@@ -1673,6 +1673,10 @@ static const cvarHelp_t cvarHelp[] = {
     {"sv_idleRestart", "kept from Quake Live (no effect in this build)"},
     {"sv_tags", "tags the server shows in the Steam server browser, separated by commas"},
     {"web_browserActive", "set by the game: 1 while the in-game web page is open"},
+    {"cg_specSeePlayers", "sets if spectators can see enemy players:"
+                          HV("0") "Disabled\n"
+                          HV("1") "Enabled"},
+    {"cg_specSeePlayersDistance", "sets how far spectators can see enemy players"},
 };
 
 static const char* const cvarDecimal[] = {

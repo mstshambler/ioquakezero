@@ -436,6 +436,8 @@ typedef struct shader_s {
 	qboolean	needsNormal;
 	qboolean	needsST2;
 
+	qboolean	seeThrough;
+
 	int			numDeforms;
 	deformStage_t	deforms[MAX_SHADER_DEFORMS];
 

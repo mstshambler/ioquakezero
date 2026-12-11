@@ -1616,6 +1616,11 @@ static qboolean ParseShader( const char **text )
 			noDefault = qtrue;
 			continue;
 		}
+		else if (!Q_stricmp(token, "seethrough"))
+		{
+			shader.seeThrough = 1;
+			continue;
+		}
 		else
 		{
 			ri.Printf( PRINT_WARNING, "WARNING: unknown general shader parameter '%s' in '%s'\n", token, shader.name );
@@ -2942,6 +2947,12 @@ static shader_t *FinishShader( void ) {
 					pStage->tessFlags |= TESS_ENV;
 					pStage->bundle[0].tcGen = TCGEN_BAD;
 				}
+			}
+
+			if (shader.seeThrough) {
+				def.state_bits |= GLS_DEPTHTEST_DISABLE;
+				def.state_bits &= ~GLS_DEPTHMASK_TRUE;
+				shader.sort = SS_OPAQUE;
 			}
 
 			def.mirror = qfalse;

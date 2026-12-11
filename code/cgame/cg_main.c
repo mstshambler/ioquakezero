@@ -602,6 +602,9 @@ vmCvar_t cg_spectating;
 
 vmCvar_t cg_damageReport;
 
+vmCvar_t cg_specSeePlayers;
+vmCvar_t cg_specSeePlayersDistance;
+
 typedef struct {
     vmCvar_t* vmCvar;
     char* cvarName;
@@ -1051,6 +1054,9 @@ static cvarTable_t cvarTable[] = {
     {&cg_spectating, "cg_spectating", "0", CVAR_ROM},
 
     {&cg_damageReport, "cg_damageReport", "1", CVAR_ARCHIVE},
+
+    {&cg_specSeePlayers, "cg_specSeePlayers", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_specSeePlayersDistance, "cg_specSeePlayersDistance", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "600", "1300"},
 };
 
 static int cvarTableSize = ARRAY_LEN(cvarTable);
@@ -1954,6 +1960,7 @@ static void CG_RegisterGraphics(void) {
             cgs.media.enemyOutlineSmooth[0] = 0;
         }
     }
+    cgs.media.seeThroughShader = trap_R_RegisterShader("seeThroughShader");
     cgs.media.quadWeaponShader = trap_R_RegisterShader("powerups/quadWeapon");
     cgs.media.brightWeaponShader = trap_R_RegisterShader("ioqlBrightWeapon");
     cgs.media.battleSuitShader = trap_R_RegisterShader("powerups/battleSuit");

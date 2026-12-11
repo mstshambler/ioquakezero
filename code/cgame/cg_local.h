@@ -1005,6 +1005,7 @@ typedef struct {
     qhandle_t quadShader;
     qhandle_t enemyOutlineShader[8];
     qhandle_t enemyOutlineSmooth[32];
+    qhandle_t seeThroughShader;
     qhandle_t spawnArmorShader;
     qhandle_t spawnArmor2Shader;
     qhandle_t noPlayerClipShader;
@@ -1855,6 +1856,9 @@ extern vmCvar_t cg_zoomToggle;
 
 extern vmCvar_t cg_allowTaunt;
 extern vmCvar_t cg_damageReport;
+
+extern vmCvar_t cg_specSeePlayers;
+extern vmCvar_t cg_specSeePlayersDistance;
 
 const char* CG_ConfigString(int index);
 const char* CG_Argv(int arg);

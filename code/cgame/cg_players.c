@@ -2407,6 +2407,41 @@ static void CG_AddEnemyOutline(const refEntity_t* part, const centity_t* cent, q
     trap_R_AddRefEntityToScene(&outline);
 }
 
+static void CG_AddSeeThroughOutline(const refEntity_t* part, const centity_t* cent, qboolean enemy) {
+    static const float pixels[] = { 0.0f, 1.4f, 2.2f, 3.2f };
+    refEntity_t outline;
+    int packed;
+
+    if (!cg_specSeePlayers.integer) {
+        return;
+    }
+
+    if (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR) {
+        return;
+    }
+
+    if (!enemy || !part->hModel || cent->currentState.number == cg.snap->ps.clientNum ||
+        (cent->currentState.eFlags & EF_DEAD)) {
+        return;
+    }
+
+    if (Distance(cg.refdef.vieworg, part->origin) > cg_specSeePlayersDistance.integer) {
+        return;
+    }
+
+    outline = *part;
+    outline.customSkin = 0;
+    outline.renderfx = (outline.renderfx & ~RF_SHADOW_PLANE) | RF_NOSHADOW;
+    packed = cg_enemyOutlineColor.integer;
+
+    outline.customShader = cgs.media.seeThroughShader;
+    outline.shaderRGBA[0] = (packed >> 24) & 0xff;
+    outline.shaderRGBA[1] = (packed >> 16) & 0xff;
+    outline.shaderRGBA[2] = (packed >> 8) & 0xff;
+    outline.shaderRGBA[3] = packed & 0xff;
+    trap_R_AddRefEntityToScene(&outline);
+}
+
 void CG_Player(centity_t* cent) {
     clientInfo_t* ci;
     refEntity_t legs;
@@ -2493,6 +2528,7 @@ void CG_Player(centity_t* cent) {
     }
     VectorCopy(legs.origin, legs.oldorigin);
 
+    CG_AddSeeThroughOutline(&legs, cent, enemy);
     CG_AddRefEntityWithPowerups(&legs, &cent->currentState, ci->team);
     CG_AddEnemyOutline(&legs, cent, enemy);
 
@@ -2514,6 +2550,7 @@ void CG_Player(centity_t* cent) {
     torso.shadowPlane = shadowPlane;
     torso.renderfx = renderfx;
 
+    CG_AddSeeThroughOutline(&torso, cent, enemy);
     CG_AddRefEntityWithPowerups(&torso, &cent->currentState, ci->team);
     CG_AddEnemyOutline(&torso, cent, enemy);
 
@@ -2707,6 +2744,7 @@ void CG_Player(centity_t* cent) {
     head.shadowPlane = shadowPlane;
     head.renderfx = renderfx;
 
+    CG_AddSeeThroughOutline(&head, cent, enemy);
     CG_AddRefEntityWithPowerups(&head, &cent->currentState, ci->team);
     CG_AddEnemyOutline(&head, cent, enemy);
 

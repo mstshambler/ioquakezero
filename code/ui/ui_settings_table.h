@@ -446,6 +446,8 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_SPECTATING, "Follow Frags", "ch_followkiller", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Switch to whoever gets a frag, at most once every two seconds.", 0},
     {ST_TAB_SPECTATING, "Duel Health Bars", "cg_specduelhealtharmor", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_specduelhealtharmor, 4, "Displays both players' health and armor bars while spectating a duel. Segmented divides each bar into four equal sections.", 1},
     {ST_TAB_SPECTATING, "Duel Bars by Health", "cg_specduelhealthcolor", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Colors the duel bars according to each player's health instead of using gold.", 1},
+    {ST_TAB_SPECTATING, "Always See Players", "cg_specseeplayers", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Always see enemy players in Spec mode", 1},
+    {ST_TAB_SPECTATING, "See Players Distance", "cg_specseeplayersdistance", ST_RANGE, 600.0f, 1300.0f, 100.0f, NULL, 0, "How far enemy players could be seen", 1},
     {ST_TAB_STREAMING, "Streaming", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
     {ST_TAB_STREAMING, "Streamer Mode", "cl_streamermode", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Share live match data with OBS and other tools, and keep the last seconds of gameplay available for replay.", 0},
     {ST_TAB_STREAMING, "Data Port", "cl_streamerport", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, "Live data is served at http://127.0.0.1:port/events. Change the port if another program is using it.", 0},
