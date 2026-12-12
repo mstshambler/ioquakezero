@@ -10,7 +10,7 @@ static const stOption_t stOpts_cg_damageplumcolorstyle[] = {{"One Color Fade", "
 static const stOption_t stOpts_cg_damageplumstack[] = {{"Every Hit", "0"}, {"Combine (OSP)", "1"}, {"Grow in Place", "2"}, {"Total Only", "3"}};
 static const stOption_t stOpts_cg_damageplumstackweapons[] = {{"All Weapons", "g mg sg gl rl lg rg pg bfg gh cg ng pl hmg"}, {"Rapid Fire (MG LG PG CG NG HMG)", "mg lg pg cg ng hmg"}, {"Lightning Gun Only", "lg"}, {"LG and Plasma", "lg pg"}};
 static const stOption_t stOpts_cg_damageplumposition[] = {{"Around the Hit", "0"}, {"Above Head", "1"}};
-static const stOption_t stOpts_cg_damageplummotion[] = {{"Float Up", "0"}, {"Pop and Fall", "1"}, {"Rise", "2"}, {"Still", "3"}};
+static const stOption_t stOpts_cg_damageplummotion[] = {{"Float Up", "0"}, {"Pop and Fall", "1"}, {"Rise", "2"}, {"Still", "3"}, {"Drift Up", "4"}};
 static const stOption_t stOpts_cg_autoaction[] = {{"None", "0"}, {"Demo", "1"}, {"Screenshot", "2"}, {"Demo & Screenshot", "3"}};
 static const stOption_t stOpts_cl_demorecordmessage[] = {{"Off", "0"}, {"Full", "1"}, {"Short", "2"}};
 static const stOption_t stOpts_cg_teammatenames[] = {{"None", "0"}, {"Targeted", "1"}, {"Always", "2"}};
@@ -190,7 +190,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_GAME, "Auto Record Actions", "cg_autoaction", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_autoaction, 4, "Automated actions to archive match results.", 1},
     {ST_TAB_GAME, "Record Every Map", "cl_autorecorddemo", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Keep a demo of every map you play, even with Auto Record Actions on None. stoprecord pauses it until the next map.", 1},
     {ST_TAB_GAME, "Recording Message", "cl_demorecordmessage", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cl_demorecordmessage, 3, "Display the verbose demo recording message while recording.", 1},
-    {ST_TAB_GAME, "Config per Mode", "cl_gametypeconfig", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Automatically runs a config for the current game mode when loading a map, if one exists in baseq3 (e.g. ca.cfg or duel.cfg).", 1},
+    {ST_TAB_GAME, "Config per Mode", "cl_gametypeconfig", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Automatically runs a config for the current game mode when loading a map, if one exists in baseqz (e.g. ca.cfg or duel.cfg).", 1},
     {ST_TAB_GAME, "Enable Console", "com_allowconsole", ST_BOOL, 0.0f, 2.0f, 0.0f, NULL, 0, "Enable the ability to easily lower the console with the ~ key", 1},
     {ST_TAB_GAME, "Allow Console Chat", "cl_allowconsolechat", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Enable the ability to chat in the console without the use of the 'say' command.", 1},
     {ST_TAB_GAME, "Teammate Indicators", "cg_teammatenames", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_teammatenames, 3, "Names over your teammates, with their health and armor. Targeted shows them only near your crosshair.", 1},
@@ -203,8 +203,8 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_GAME, "Stacking", "cg_damageplumstack", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_damageplumstack, 4, "How hits close together are shown. Every Hit: a number per hit. Combine: each hit replaces the recent numbers with a new running total. Grow in Place: one number counts up on the spot, then floats off. Total Only: one number with the total once the stack ends: you let go of fire, switch weapons or get the kill.", 0},
     {ST_TAB_GAME, "Stack Weapons", "cg_damageplumstackweapons", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_damageplumstackweapons, 4, "Which weapons stack. The others always show a number per hit, so a rail hit stays apart from an LG stream. The console takes any list: cg_damagePlumStackWeapons \"lg pg\".", 0, ST_ONLY_PLUMSTACK},
     {ST_TAB_GAME, "Wait for Next Hit (ms)", "cg_damageplumstacktime", ST_RANGE, 100.0f, 2000.0f, 50.0f, NULL, 0, "While you keep firing, how long a stack waits for the next hit before it ends anyway. Letting go of fire, switching weapons or a kill end it at once. Shorter: a total per burst. Longer: one total per fight.", 0, ST_ONLY_PLUMSTACK},
-    {ST_TAB_GAME, "Position", "cg_damageplumposition", ST_SELECT, 0.0f, 1.0f, 0.0f, stOpts_cg_damageplumposition, 2, "Around the Hit: the standard spot at the top of the player hit, scattered a little. Above Head: one steady spot a bit higher. Numbers stay where the hit landed and never follow a player.", 0},
-    {ST_TAB_GAME, "Animation", "cg_damageplummotion", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_damageplummotion, 4, "How numbers move. Float Up: the standard rise, slow down and sink. Pop and Fall: a small hop, then they drop and fan out. Rise: straight up at an even speed. Still: stay put and fade.", 0},
+    {ST_TAB_GAME, "Position", "cg_damageplumposition", ST_SELECT, 0.0f, 1.0f, 0.0f, stOpts_cg_damageplumposition, 2, "Around the Hit: appear near the top of the player hit, with some random scatter except in Drift Up mode. Above Head: appear at a fixed point slightly higher up. Numbers stay where they appear and do not follow players.", 0},
+    {ST_TAB_GAME, "Animation", "cg_damageplummotion", ST_SELECT, 0.0f, 4.0f, 0.0f, stOpts_cg_damageplummotion, ARRAY_LEN(stOpts_cg_damageplummotion), "Controls how damage numbers move. Float Up: rise, slow down and sink. Pop and Fall: pop up, then fall and spread out. Rise: move straight up at a constant speed. Still: stay in place and fade. Drift Up: rise slowly without random scatter.", 0},
     {ST_TAB_GAME, "Pop In", "cg_damageplumpop", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "New numbers appear 1.6 times bigger and shrink to their size within 0.15 seconds, so each one catches the eye.", 0},
     {ST_TAB_GAME, "Size", "cg_damageplumscale", ST_RANGE, 0.5f, 4.0f, 0.1f, NULL, 0, "1 is the standard size. Bigger numbers stay centred on the same spot.", 1},
     {ST_TAB_GAME, "Color Style", "cg_damageplumcolorstyle", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_damageplumcolorstyle, 4, "One Color Fade: white turning red as the damage grows. Damage Colors: blue, yellow, orange, red by damage. Weapon Colors: each weapon's own color. Custom Color: your own pick, set below.", 1},
@@ -310,6 +310,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Team Head Color", "cg_teamheadcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's head.", 0},
     {ST_TAB_TEAM, "Team Upper Color", "cg_teamuppercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's torso.", 0},
     {ST_TAB_TEAM, "Team Lower Color", "cg_teamlowercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's legs.", 0},
+    {ST_TAB_TEAM, "Team Frozen Color", "cg_teamfrozencolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the ice effect on frozen teammates.", 0},
     {ST_TAB_TEAM, "Force Team Weapon Color", "cg_forceteamweaponcolor", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Force teammates' grenades and rails to use 'Team Upper' color.", 0},
     {ST_TAB_TEAM, "Team Damage Indicator", "cg_screendamage_team", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Choose the color in which teammate hits are indicated on your screen.", 0},
     {ST_TAB_TEAM, "Team Damage Alpha", "cg_screendamagealpha_team", ST_RANGE, 0.0f, 255.0f, 5.0f, NULL, 0, "How strongly the screen flashes when a teammate hurts you. 0 turns it off.", 0},
@@ -319,6 +320,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Enemy Head Color", "cg_enemyheadcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced enemy model's head.", 1},
     {ST_TAB_TEAM, "Enemy Upper Color", "cg_enemyuppercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced enemy model's torso.", 1},
     {ST_TAB_TEAM, "Enemy Lower Color", "cg_enemylowercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced enemy model's legs.", 1},
+    {ST_TAB_TEAM, "Enemy Frozen Color", "cg_enemyfrozencolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the ice effect on frozen enemies.", 1},
     {ST_TAB_TEAM, "Enemy Outline", "cg_enemyoutline", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_enemyoutline, 4, "A line around enemies, only where you can see them, never through walls. Thin, Medium and Thick are about 1.4, 2.2 and 3.2 screen pixels at any distance. The enemy model shown here wears it. Bind a key to switch it: bind o \"toggle cg_enemyOutline 0 2\".", 1},
     {ST_TAB_TEAM, "Enemy Outline Color", "cg_enemyoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "The color of the enemy outline.", 1},
     {ST_TAB_TEAM, "Enemy Outline Edge", "cg_enemyoutlineedge", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Adds a dark rim 1 pixel outside the outline, so it stays visible on bright walls and sky.", 1},

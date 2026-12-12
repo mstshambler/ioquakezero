@@ -335,6 +335,7 @@ vmCvar_t cg_drawCheckpointRemaining;
 vmCvar_t cg_drawSpecMessages;
 vmCvar_t cg_drawPregameMessages;
 vmCvar_t cg_drawTieredArmorAvailability;
+vmCvar_t cg_enemyFrozenColor;
 vmCvar_t cg_enemyHeadColor;
 vmCvar_t cg_enemyLowerColor;
 vmCvar_t cg_enemyUpperColor;
@@ -404,6 +405,7 @@ vmCvar_t cg_simpleItemsRadius;
 vmCvar_t cg_speedometer;
 vmCvar_t cg_switchOnEmpty;
 vmCvar_t cg_switchToEmpty;
+vmCvar_t cg_teamFrozenColor;
 vmCvar_t cg_teamHeadColor;
 vmCvar_t cg_teamLowerColor;
 vmCvar_t cg_teamUpperColor;
@@ -471,6 +473,7 @@ vmCvar_t cg_teamConfig_red;
 vmCvar_t cg_teamConfig_blue;
 vmCvar_t cg_teamConfig_spec;
 vmCvar_t cg_weaponColor_grenade;
+vmCvar_t cg_grenadeOwnerColor;
 vmCvar_t cg_weaponPrimary;
 
 vmCvar_t cg_drawDemoHUD;
@@ -775,7 +778,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_damagePlumOutlineColor, "cg_damagePlumOutlineColor", "0x000000FF", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_damagePlumStackWeapons, "cg_damagePlumStackWeapons", "g mg sg gl rl lg rg pg bfg gh cg ng pl hmg", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_damagePlumPosition, "cg_damagePlumPosition", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_damagePlumMotion, "cg_damagePlumMotion", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "3"},
+    {&cg_damagePlumMotion, "cg_damagePlumMotion", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "4"},
     {&cg_damagePlumPop, "cg_damagePlumPop", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_deadBodyColor, "cg_deadBodyColor", "0x101010FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_deadBodyDarken, "cg_deadBodyDarken", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -787,6 +790,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_drawSpecMessages, "cg_drawSpecMessages", "1", CVAR_USERSAVE | CVAR_VM_CREATED, "0", "1"},
     {&cg_drawPregameMessages, "cg_drawPregameMessages", "1", CVAR_USERSAVE | CVAR_VM_CREATED, "0", "1"},
     {&cg_drawTieredArmorAvailability, "cg_drawTieredArmorAvailability", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_enemyFrozenColor, "cg_enemyFrozenColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_enemyHeadColor, "cg_enemyHeadColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_enemyLowerColor, "cg_enemyLowerColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_enemyUpperColor, "cg_enemyUpperColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
@@ -858,6 +862,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_speedometer, "cg_speedometer", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "4"},
     {&cg_switchOnEmpty, "cg_switchOnEmpty", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_switchToEmpty, "cg_switchToEmpty", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_teamFrozenColor, "cg_teamFrozenColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_teamHeadColor, "cg_teamHeadColor", "0x808080FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_teamLowerColor, "cg_teamLowerColor", "0x808080FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_teamUpperColor, "cg_teamUpperColor", "0x808080FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
@@ -925,6 +930,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_teamConfig_blue, "cg_teamConfig_blue", "", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_teamConfig_spec, "cg_teamConfig_spec", "", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_weaponColor_grenade, "cg_weaponColor_grenade", "0x007000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
+    {&cg_grenadeOwnerColor, "cg_grenadeOwnerColor", "0", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_weaponPrimary, "cg_weaponPrimary", "", CVAR_ROM},
 
     {&cg_drawDemoHUD, "cg_drawDemoHUD", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -1951,18 +1957,18 @@ static void CG_RegisterGraphics(void) {
 
     cgs.media.quadShader = trap_R_RegisterShader("powerups/quad");
     for (i = 0; i < ARRAY_LEN(cgs.media.enemyOutlineShader); i++) {
-        cgs.media.enemyOutlineShader[i] = trap_R_RegisterShader(va("ioqlOutline%i", i));
+        cgs.media.enemyOutlineShader[i] = trap_R_RegisterShader(va("qzOutline%i", i));
     }
-    cgs.media.enemyOutlineSmooth[0] = trap_R_RegisterShader("ioqlOutlineS0");
+    cgs.media.enemyOutlineSmooth[0] = trap_R_RegisterShader("qzOutlineS0");
     for (i = 1; cgs.media.enemyOutlineSmooth[0] && i < ARRAY_LEN(cgs.media.enemyOutlineSmooth); i++) {
-        cgs.media.enemyOutlineSmooth[i] = trap_R_RegisterShader(va("ioqlOutlineS%i", i));
+        cgs.media.enemyOutlineSmooth[i] = trap_R_RegisterShader(va("qzOutlineS%i", i));
         if (!cgs.media.enemyOutlineSmooth[i]) {
             cgs.media.enemyOutlineSmooth[0] = 0;
         }
     }
     cgs.media.seeThroughShader = trap_R_RegisterShader("seeThroughShader");
     cgs.media.quadWeaponShader = trap_R_RegisterShader("powerups/quadWeapon");
-    cgs.media.brightWeaponShader = trap_R_RegisterShader("ioqlBrightWeapon");
+    cgs.media.brightWeaponShader = trap_R_RegisterShader("qzBrightWeapon");
     cgs.media.battleSuitShader = trap_R_RegisterShader("powerups/battleSuit");
     cgs.media.battleWeaponShader = trap_R_RegisterShader("powerups/battleWeapon");
     cgs.media.invisShader = trap_R_RegisterShader("powerups/invisibility");
@@ -2157,7 +2163,7 @@ static void CG_RegisterGraphics(void) {
     cgs.media.balloonShader = trap_R_RegisterShader("sprites/balloon3");
     cgs.media.voiceWindowShader = trap_R_RegisterShader("ui/assets/voiceWindow");
     cgs.media.scoreMutedShader = trap_R_RegisterShader("ui/assets/score/muted");
-    cgs.media.ioqlBadgeShader = trap_R_RegisterShaderNoMip("gfx/2d/ioql_verified");
+    cgs.media.qzBadgeShader = trap_R_RegisterShaderNoMip("gfx/2d/qz_verified");
     cgs.media.scoreSpeakingShader = trap_R_RegisterShader("ui/assets/score/speaking");
 
     cgs.media.bloodExplosionShader = cgs.media.bloodSprayShaders[0];
@@ -2201,7 +2207,7 @@ static void CG_RegisterGraphics(void) {
         if (trap_FS_FOpenFile("sprites/chat01.tga", &f, FS_READ) > 0) {
             trap_FS_FCloseFile(f);
             for (n = 0; n < 16; n++) {
-                cgs.media.chatBalloonFrames[n] = trap_R_RegisterShader(va("sprites/ioql_chat%02d", n + 1));
+                cgs.media.chatBalloonFrames[n] = trap_R_RegisterShader(va("sprites/qz_chat%02d", n + 1));
             }
         }
         if (trap_FS_FOpenFile("gfx/2d/key_up.tga", &f, FS_READ) > 0) {
@@ -2280,6 +2286,9 @@ static void CG_RegisterGraphics(void) {
     cgs.media.iceShardShader1 = trap_R_RegisterShader("powerups/ice1");
     cgs.media.iceShardShader2 = trap_R_RegisterShader("powerups/ice2");
     cgs.media.iceShardShader3 = trap_R_RegisterShader("powerups/ice3");
+    cgs.media.tintedIceShardShader1 = trap_R_RegisterShader("qz/frozenIce1");
+    cgs.media.tintedIceShardShader2 = trap_R_RegisterShader("qz/frozenIce2");
+    cgs.media.tintedIceShardShader3 = trap_R_RegisterShader("qz/frozenIce3");
     cgs.media.iceMarkShader = trap_R_RegisterShader("iceMark");
 
     memset(cg_items, 0, sizeof(cg_items));
@@ -3247,7 +3256,7 @@ static qhandle_t CG_FeederItemBadge(float feederID, int index, int column) {
         team = TEAM_BLUE;
     }
     info = CG_InfoFromScoreIndex(index, team, &scoreIndex);
-    return (info && info->infoValid && info->ioql) ? cgs.media.ioqlBadgeShader : 0;
+    return (info && info->infoValid && info->qz) ? cgs.media.qzBadgeShader : 0;
 }
 
 static void CG_FeederSelection(float feederID, int index) {

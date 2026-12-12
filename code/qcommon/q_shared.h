@@ -22,19 +22,22 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifndef __Q_SHARED_H
 #define __Q_SHARED_H
 
-#define PRODUCT_NAME            "ioquakelive"
+#define PRODUCT_NAME            "quakezero"
+#define PRODUCT_NAME_LEGACY     "ioquakelive"
 #define BASEGAME                "baseqz"
-#define BASEGAME_DIR            "baseq3"
-#define CLIENT_WINDOW_TITLE     "ioquakezero"
-#define HOMEPATH_NAME_UNIX      ".ioquakelive"
-#define HOMEPATH_NAME_WIN       "ioquakelive"
+#define BASEGAME_DIR            "baseqz"
+#define BASEGAME_DIR_RETAIL     "baseq3"
+#define CLIENT_WINDOW_TITLE     "Quake Zero"
+#define HOMEPATH_NAME_UNIX      ".quakezero"
+#define HOMEPATH_NAME_WIN       "quakezero"
+#define HOMEPATH_NAME_LEGACY    "ioquakelive"
 #define HOMEPATH_NAME_MACOSX    HOMEPATH_NAME_WIN
 #define PROTOCOL_HANDLER        "quakelive"
 #define STEAMPATH_NAME			"Quake Live"
 #define STEAMPATH_APPID         "282440"
 
 #ifndef PRODUCT_VERSION
-#define PRODUCT_VERSION "3.1.6-preview-2"
+#define PRODUCT_VERSION "4.0.0-preview-1"
 #endif
 
 #ifndef PRODUCT_DATE
@@ -712,6 +715,7 @@ void QDECL Com_Printf(const char* msg, ...) __attribute__((format(printf, 1, 2))
 #define CVAR_GAMERULE        0x100000
 
 #define CVAR_USERSAVE        0x080000
+#define CVAR_NOTABCOMPLETE   0x200000
 #define CVAR_MODIFIED 0x40000000
 #define CVAR_NONEXISTENT 0x80000000
 

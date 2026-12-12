@@ -256,10 +256,11 @@ static const cvarHelp_t cvarHelp[] = {
                             HV("0") "Float up, slow down, sink back a little (stock)\n"
                             HV("1") "Pop and fall: a small hop, then they fall and fan out\n"
                             HV("2") "Rise straight up at an even speed\n"
-                            HV("3") "Still: stay put and only fade"},
+                            HV("3") "Still: stay put and only fade\n"
+                            HV("4") "Drift Up: rises slowly along the world Z axis without random scatter"},
     {"cg_damagePlumPop", "damage numbers pop in: 1.6x size shrinking to normal in 150 ms"},
     {"cg_damagePlumPosition", "where damage numbers appear\n"
-                              HV("0") "Scattered around the top of the player hit\n"
+                              HV("0") "Around the top of the player hit, with random scatter except in Drift Up mode\n"
                               HV("1") "One steady spot higher above the head"},
     {"cg_damagePlumScale", "size of the damage numbers, 1 = normal, 0.5 to 4"},
     {"cg_damagePlumOutline", "outline around the damage numbers, in screen pixels, 0 to 4; 0 = none"},
@@ -271,7 +272,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_drawPregameMessages", "shows what the warmup is waiting for"},
     {"cg_drawSpecMessages", "shows the spectator messages"},
     {"cg_drawDemoHUD", "draws the HUD while playing demos"},
-    {"cg_drawVersion", "draws the ioquakezero version, faint, in the lower right corner"},
+    {"cg_drawVersion", "draws the Quake Zero version, faint, in the lower right corner"},
     {"cg_drawProfileImages", "shows players' Steam profile pictures where the HUD has them"},
     {"cg_drawCheckpointRemaining", "race: shows how many checkpoints are left once three or fewer are"},
     {"cg_drawTieredArmorAvailability", "shows the tiered armor state in the HUD"},
@@ -424,6 +425,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_forceTeamSkin", "skin every teammate is drawn with, like " HC("cg_forceEnemySkin")},
     {"cg_forceRedTeamModel", "model the red team is drawn with, for spectators"},
     {"cg_forceBlueTeamModel", "model the blue team is drawn with, for spectators"},
+    {"cg_enemyFrozenColor", "colour of the ice effect on frozen enemies, as 0xRRGGBBAA"},
     {"cg_enemyHeadColor", "colour of the forced enemy model's head, as 0xRRGGBBAA"},
     {"cg_enemyUpperColor", "colour of the forced enemy model's torso, as 0xRRGGBBAA"},
     {"cg_enemyOutline", "outline around enemy models, only where they can be seen: 0 off, 1 thin, 2 medium, 3 thick\n"
@@ -431,6 +433,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_enemyOutlineColor", "colour of the enemy outline, as 0xRRGGBBAA"},
     {"cg_enemyOutlineEdge", "1 adds a dark rim one pixel outside the enemy outline"},
     {"cg_enemyLowerColor", "colour of the forced enemy model's legs, as 0xRRGGBBAA"},
+    {"cg_teamFrozenColor", "colour of the ice effect on frozen teammates, as 0xRRGGBBAA"},
     {"cg_teamHeadColor", "colour of the forced teammate model's head, as 0xRRGGBBAA"},
     {"cg_teamUpperColor", "colour of the forced teammate model's torso, as 0xRRGGBBAA"},
     {"cg_teamLowerColor", "colour of the forced teammate model's legs, as 0xRRGGBBAA"},
@@ -485,6 +488,10 @@ static const cvarHelp_t cvarHelp[] = {
                      HV("1") "Cloth\n"
                      HV("2") "Hologram"},
     {"cg_weaponColor_grenade", "colour of grenades, as 0xRRGGBBAA"},
+    {"cg_grenadeOwnerColor", "colors grenades using the thrower's " HC("color1") " (rail color)\n"
+                             HV("0") "use " HC("cg_weaponColor_grenade") " (retail behavior)\n"
+                             HV("1") "use the thrower's color, respecting forced team/enemy weapon colors\n"
+                             HV("2") "always use the thrower's color, ignoring forced weapon colors"},
     {"cg_marks", "marks left by shots and explosions on walls"},
     {"cg_impactMarkTime", "milliseconds those marks stay"},
     {"cg_brassTime", "milliseconds spent shells stay; 0 drops none"},
@@ -530,7 +537,7 @@ static const cvarHelp_t cvarHelp[] = {
 
     {"ui_browserSortKey", "column the server browser sorts by"},
     {"ui_browserShowFull", "the server browser lists full servers"},
-    {"ui_background", "your own image for the menu background, in place of the retail art: a 16:9 jpg, png or tga (1920x1080) from the baseq3 folder of your files, e.g. fondos/mio.jpg; empty = the retail art, also on the connecting screen"},
+    {"ui_background", "your own image for the menu background, in place of the retail art: a 16:9 jpg, png or tga (1920x1080) from the baseqz folder of your files, e.g. fondos/mio.jpg; empty = the retail art, also on the connecting screen"},
     {"ui_browserShowEmpty", "the server browser lists empty servers"},
     {"ui_browserMaster", "master server the server browser asks"},
     {"ui_browserGameType", "game type the server browser shows"},
@@ -561,6 +568,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"mercylimit", "score lead that ends the match early; 0 for none"},
     {"teamsize", "most players on each team; 0 for no limit"},
     {"g_teamSizeMin", "fewest players each team needs for the match to start"},
+    {"qz_ingame", "set by the server: how many players are in the game, not spectating, so the launcher knows when the arena is full"},
     {"g_overtime", "seconds each overtime lasts"},
     {"g_doWarmup", "players must ready up before the match starts"},
     {"g_warmup", "seconds of the countdown before the match starts"},
@@ -828,7 +836,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"model", "your player model, as model/skin"},
     {"headmodel", "your head model, as model/skin"},
     {"handicap", "your handicap, in percent: below 100 lowers your maximum health"},
-    {"color1", "your weapon colour: it tints your rail trail, your weapon and its muzzle flash"},
+    {"color1", "primary weapon color, used for the rail trail, weapon and muzzle flash / range: 1–27 / 27: black"},
     {"password", "password for the server you join"},
     {"rate", "most bytes per second the server may send you"},
     {"cl_maxpackets", "most packets per second sent to the server"},
@@ -1130,7 +1138,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cl_viewAccel", "view acceleration of the joystick (no effect in this build)"},
     {"sex", "kept from Quake 3, where it picked your player's voice (no effect in this build)"},
     {"teamtask", "the job you took in the team orders menu, sent to the server"},
-    {"color2", "your second colour: it tints the rings of your rail trail"},
+    {"color2", "secondary color, used for the rail trail rings / range: 1–27 / 27: black"},
     {"com_crashed", "set by the game: 1 when the last run did not quit properly"},
     {"com_ignoreCrash", "1 skips the safe mode question after a run that did not quit properly"},
     {"com_basegame", "folder the game takes its files from; read when the game starts"},
@@ -1564,7 +1572,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"ch_chatLines", "lines of chat shown with " HC("ch_animateScroll")},
     {"cg_zoomAnimationTime", "milliseconds the zoom takes to go in or out, up to 500"},
     {"cl_gametypeConfig", "automatically executes the corresponding game mode config when loading a map, "
-                          "if the file exists in baseq3: ffa.cfg, duel.cfg, race.cfg, tdm.cfg, ca.cfg, ctf.cfg, "
+                          "if the file exists in baseqz: ffa.cfg, duel.cfg, race.cfg, tdm.cfg, ca.cfg, ctf.cfg, "
                           "1f.cfg, ob.cfg, har.cfg, ft.cfg, dom.cfg, ad.cfg or rr.cfg"},
     {"cg_drawCgaz", "displays a bar below the crosshair showing the angles at which speed can be gained while "
                     "strafing. grey indicates no gain, green indicates speed gain, bright green marks the optimal "
@@ -1666,8 +1674,9 @@ static const cvarHelp_t cvarHelp[] = {
     {"g_advancedTraining", "set by the game: 1 while the advanced tutorial runs"},
     {"g_trainingSpawn", "set by the game: where the player spawns in the tutorial"},
     {"g_trainingTarget", "set by the game: where the bot spawns in the tutorial"},
-    {"ioql", "set by the game: the ioquakezero version, sent to the server you join"},
-    {"ioql_build", "set by the game in test builds: when it was compiled"},
+    {"qz", "set by the game: the Quake Zero version, sent to the server you join"},
+    {"qz_build", "set by the game in test builds: when it was compiled"},
+    {"ioql", "set by the game: the same as qz, for servers that still read the old name"},
     {"xh", "crosshair code sent to the server (set by the game; empty when cl_crosshairShare is 0)"},
     {"sv_cylinderScale", "factor on the radius of the cylinder shots are checked against on players; 1.1 is Quake Live's"},
     {"sv_idleRestart", "kept from Quake Live (no effect in this build)"},

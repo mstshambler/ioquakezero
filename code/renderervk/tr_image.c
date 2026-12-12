@@ -286,12 +286,25 @@ static void ResampleTexture( unsigned *in, int inwidth, int inheight, unsigned *
 
 static void R_LightScaleTexture( byte *in, int inwidth, int inheight, qboolean only_gamma )
 {
-	if ( r_colorCorrectActive->integer ) {
-		return;
-	}
-
 	if ( in == NULL )
 		return;
+
+	if ( r_colorCorrectActive->integer ) {
+		if ( !only_gamma ) {
+			int		i, c;
+			byte	*p;
+
+			p = (byte *)in;
+			c = inwidth*inheight;
+			for (i=0 ; i<c ; i++, p+=4)
+			{
+				p[0] = s_intensitytable[p[0]];
+				p[1] = s_intensitytable[p[1]];
+				p[2] = s_intensitytable[p[2]];
+			}
+		}
+		return;
+	}
 
 	if ( only_gamma )
 	{
@@ -950,7 +963,7 @@ image_t *R_CreateImage( const char *name, const char *name2, byte *pic, int widt
 		image->flags |= IMGFLAG_NO_COMPRESSION | IMGFLAG_NOSCALE;
 	}
 
-	if ( !Q_stricmpn( image->imgName, "webui/", 6 ) || !Q_stricmpn( image->imgName, "ui/ioql/", 8 ) ) {
+	if ( !Q_stricmpn( image->imgName, "webui/", 6 ) || !Q_stricmpn( image->imgName, "ui/qz/", 6 ) ) {
 		image->flags = ( image->flags & ~IMGFLAG_PICMIP ) | IMGFLAG_UI | IMGFLAG_MIPMAP | IMGFLAG_NOSCALE |
 			IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION;
 	}

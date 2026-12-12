@@ -499,6 +499,7 @@ void FS_PureServerSetLoadedPaks(const char* pakSums, const char* pakNames);
 
 qboolean FS_CheckDirTraversal(const char* checkdir);
 qboolean FS_InvalidGameDir(const char* gamedir);
+const char* FS_LocalPakName(const char* name);
 qboolean FS_ComparePaks(char* neededpaks, int len, qboolean dlstring);
 
 void FS_Rename(const char* from, const char* to);
@@ -625,6 +626,7 @@ extern cvar_t* com_journal;
 extern cvar_t* com_cameraMode;
 extern cvar_t* com_ansiColor;
 extern cvar_t* com_unfocused;
+extern cvar_t* com_maxfps;
 extern cvar_t* com_maxfpsUnfocused;
 extern cvar_t* com_minimized;
 extern cvar_t* com_maxfpsMinimized;

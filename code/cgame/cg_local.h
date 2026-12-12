@@ -280,6 +280,7 @@ typedef struct {
     float     holdMs;
     int       stacks;
     int       popTime;
+    qboolean  ospRise;
 } floatingEffect_t;
 
 #define MAX_SPEC_ITEM_TIMERS 10
@@ -387,7 +388,7 @@ typedef struct {
     char clanTag[MAX_QPATH];
     char clanName[MAX_QPATH];
     char country[MAX_QPATH];
-    qboolean ioql;
+    qboolean qz;
     team_t team;
     uint64_t steamId;
     qhandle_t avatar;
@@ -1332,7 +1333,7 @@ typedef struct {
     qhandle_t cmdLeftShader;
     qhandle_t voiceWindowShader;
     qhandle_t scoreMutedShader;
-    qhandle_t ioqlBadgeShader;
+    qhandle_t qzBadgeShader;
     qhandle_t scoreSpeakingShader;
 
     qhandle_t iceShardModel;
@@ -1342,6 +1343,9 @@ typedef struct {
     qhandle_t iceShardShader1;
     qhandle_t iceShardShader2;
     qhandle_t iceShardShader3;
+    qhandle_t tintedIceShardShader1;
+    qhandle_t tintedIceShardShader2;
+    qhandle_t tintedIceShardShader3;
     qhandle_t frozenShader;
     qhandle_t iceMarkShader;
     qhandle_t iceTrailShader;
@@ -1374,8 +1378,8 @@ typedef struct {
     int processedSnapshotNum;
 
     qboolean localServer;
-    qboolean ioqlServer;
-    int ioqlVersion;
+    qboolean qzServer;
+    int qzVersion;
 
     gametype_t gametype;
     int teamsize;
@@ -1782,6 +1786,7 @@ extern vmCvar_t cg_teamChatBeep;
 extern vmCvar_t cg_deadBodyColor;
 extern vmCvar_t cg_deadBodyDarken;
 extern vmCvar_t g_training;
+extern vmCvar_t cg_enemyFrozenColor;
 extern vmCvar_t cg_enemyHeadColor;
 extern vmCvar_t cg_enemyLowerColor;
 extern vmCvar_t cg_enemyUpperColor;
@@ -1840,12 +1845,14 @@ extern vmCvar_t cg_specFov;
 extern vmCvar_t cg_specCrosshair;
 extern vmCvar_t cg_switchOnEmpty;
 extern vmCvar_t cg_switchToEmpty;
+extern vmCvar_t cg_teamFrozenColor;
 extern vmCvar_t cg_teamHeadColor;
 extern vmCvar_t cg_teamLowerColor;
 extern vmCvar_t cg_teamUpperColor;
 extern vmCvar_t cg_forceTeamWeaponColor;
 extern vmCvar_t cg_forceEnemyWeaponColor;
 extern vmCvar_t cg_weaponColor_grenade;
+extern vmCvar_t cg_grenadeOwnerColor;
 extern vmCvar_t cg_playerTeam;
 extern vmCvar_t cg_trueShotgun;
 extern vmCvar_t cg_vignette;
