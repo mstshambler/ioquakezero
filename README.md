@@ -56,6 +56,14 @@ If your installation is not detected, select your own `pak00.pk3` manually. Your
 
 On Windows and Linux, the launcher uses Vulkan on supported systems and falls back to OpenGL otherwise. On macOS, OpenGL is the default. To try preview releases, enable **Experimental versions** in the launcher menu.
 
+**macOS:** The launcher is not yet notarized by Apple. When opening it for the first time, macOS may report that "quakezero-launcher" is damaged and can't be opened. If you downloaded the launcher from the official Quake Zero releases and trust the download, extract the archive, open Terminal and run:
+
+```sh
+xattr -dr com.apple.quarantine ~/Downloads/quakezero-launcher.app
+```
+
+Adjust the path if you extracted the app elsewhere, then open the launcher again. This removes the quarantine attribute from the launcher, not from other applications.
+
 Already using ioquakelive or ioquakezero? The new launcher migrates existing installations to the new name, preserving your player files and settings.
 
 ## Features
@@ -276,6 +284,14 @@ Estos son los nombres de los instaladores a partir del cambio a Quake Zero. Las 
 Si no encuentra tu instalación, puedes seleccionar manualmente tu `pak00.pk3`. La instalación de Steam no se modifica.
 
 En Windows y Linux, el launcher utiliza Vulkan en equipos compatibles y OpenGL en los demás. En macOS, OpenGL es la opción predeterminada. Para probar las previews, activa **Experimental versions** en el menú del launcher.
+
+**macOS:** El launcher todavía no está notarizado por Apple. Al abrirlo por primera vez, macOS puede indicar que «quakezero-launcher» está dañado y no se puede abrir. Si descargaste el launcher desde las publicaciones oficiales de Quake Zero y confías en la descarga, descomprime el archivo, abre la Terminal y ejecuta:
+
+```sh
+xattr -dr com.apple.quarantine ~/Downloads/quakezero-launcher.app
+```
+
+Ajusta la ruta si descomprimiste la aplicación en otra ubicación y vuelve a abrir el launcher. Esto elimina el atributo de cuarentena del launcher, no de otras aplicaciones.
 
 Si ya utilizas ioquakelive o ioquakezero, el nuevo launcher migra tu instalación al nuevo nombre, conservando tus archivos y ajustes.
 

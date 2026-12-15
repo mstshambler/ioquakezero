@@ -412,6 +412,17 @@ jobs:
         xcrun stapler staple "$APP"
         xcrun stapler validate "$APP"
 
+    - name: Check signatures and launch
+      run: |
+        set -euo pipefail
+        APP=build/release-darwin-arm64/quakezero.app
+        bad=0
+        while IFS= read -r -d '' f; do
+          codesign --verify --strict --verbose=2 "$f" || { echo "::error::$f has an invalid signature"; bad=1; }
+        done < <(find "$APP" -type f -name "*.dylib" -print0)
+        QUAKEZERO_LAUNCHER=1 "$APP/Contents/MacOS/quakezero" --version || { echo "::error::the game does not start"; bad=1; }
+        exit $bad
+
     - name: Stage final app bundle
       run: |
         set -euo pipefail
@@ -518,6 +529,15 @@ jobs:
         Copy-Item build/Release/${{ matrix.dir }}/baseqz/ui${{ matrix.arch }}.dll     staging/libs/
         Copy-Item build/Release/${{ matrix.dir }}/*.exe staging/engine/
         Copy-Item build/Release/${{ matrix.dir }}/*.dll staging/engine/
+        New-Item -ItemType Directory -Force -Path staging/maps | Out-Null
+        Get-ChildItem build/Release/${{ matrix.dir }} -Recurse -Filter *.map | ForEach-Object {
+          Copy-Item $_.FullName ("staging/maps/" + $_.Directory.Name + "-" + $_.Name)
+        }
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: maps-windows-${{ matrix.dir }}
+        path: staging/maps/
+        retention-days: 90
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         name: libs-windows-${{ matrix.dir }}

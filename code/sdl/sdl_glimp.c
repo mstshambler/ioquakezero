@@ -860,7 +860,7 @@ static qboolean vkBundledLibrary;
 
 static void VKimp_LoadBundledLibrary(void) {
     char path[MAX_OSPATH];
-    char* base;
+    const char* base;
 
     if (vkBundledLibrary)
         return;
@@ -870,7 +870,6 @@ static void VKimp_LoadBundledLibrary(void) {
         return;
 
     Com_sprintf(path, sizeof(path), "%s../Frameworks/libMoltenVK.dylib", base);
-    SDL_free(base);
 
     if (SDL_Vulkan_LoadLibrary(path)) {
         vkBundledLibrary = qtrue;

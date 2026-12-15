@@ -105,7 +105,7 @@ static keyNum_t IN_TranslateSDLToQ3Key(const SDL_KeyboardEvent* keysym, qboolean
         default: break;
     }
 
-    if (kpDigit && (keysym->mod & SDL_KMOD_NUM)) {
+    if (kpDigit && (keysym->mod & SDL_KMOD_NUM) && (Key_GetCatcher() & (KEYCATCH_CONSOLE | KEYCATCH_UI | KEYCATCH_MESSAGE))) {
         key = kpDigit;
     } else if (keysym->scancode >= SDL_SCANCODE_1 && keysym->scancode <= SDL_SCANCODE_0) {
         if (keysym->scancode == SDL_SCANCODE_0)
@@ -928,6 +928,7 @@ static void IN_ProcessEvents(void) {
     SDL_Event e;
     keyNum_t key = 0;
     static keyNum_t lastKeyDown = 0;
+    static keyNum_t keyDownNum[SDL_SCANCODE_COUNT];
 
     if (!SDL_WasInit(SDL_INIT_VIDEO))
         return;
@@ -947,6 +948,9 @@ static void IN_ProcessEvents(void) {
                 if ((key = IN_TranslateSDLToQ3Key(&e.key, qtrue)))
                     Com_QueueEvent(in_eventTime, SE_KEY, key, qtrue, 0, NULL);
 
+                if (e.key.scancode < SDL_SCANCODE_COUNT)
+                    keyDownNum[e.key.scancode] = key;
+
                 if (key == K_CONSOLE)
                     IN_ClearDeadKey();
 
@@ -959,7 +963,10 @@ static void IN_ProcessEvents(void) {
                 break;
 
             case SDL_EVENT_KEY_UP:
-                if ((key = IN_TranslateSDLToQ3Key(&e.key, qfalse))) {
+                key = IN_TranslateSDLToQ3Key(&e.key, qfalse);
+                if (e.key.scancode < SDL_SCANCODE_COUNT && keyDownNum[e.key.scancode])
+                    key = keyDownNum[e.key.scancode];
+                if (key) {
                     qboolean repeatRelease = qfalse;
 
                     if (Key_GetCatcher() == 0) {
@@ -971,8 +978,11 @@ static void IN_ProcessEvents(void) {
                             repeatRelease = qtrue;
                     }
 
-                    if (!repeatRelease)
+                    if (!repeatRelease) {
                         Com_QueueEvent(in_eventTime, SE_KEY, key, qfalse, 0, NULL);
+                        if (e.key.scancode < SDL_SCANCODE_COUNT)
+                            keyDownNum[e.key.scancode] = 0;
+                    }
                 }
 
                 lastKeyDown = 0;
