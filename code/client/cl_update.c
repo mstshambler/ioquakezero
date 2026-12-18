@@ -1433,15 +1433,19 @@ void CL_UpdateApplyOnExit(void) {
 }
 
 void CL_UpdateInit(void) {
-    cl_checkUpdates = Cvar_Get("cl_checkUpdates", "1", CVAR_ARCHIVE);
+    // Shama: no client updates
+    cl_checkUpdates = Cvar_Get("cl_checkUpdates", "0", CVAR_ROM);
+    if (cl_checkUpdates->integer) {
+        Cvar_Set("cl_checkUpdates", "0");
+    }
     Cvar_Get("cl_updateVersion", "", CVAR_ROM);
     Cvar_Get("cl_updateStatus", "", CVAR_ROM);
     Cvar_Get("cl_updateProgress", "0", CVAR_ROM);
     Cvar_Get("cl_updateAuto", "0", CVAR_ROM);
     Cvar_Get("cl_videoProgress", "0", CVAR_ROM);
-    Cmd_AddCommand("openupdate", CL_OpenUpdate_f);
-    Cmd_AddCommand("updatedownload", CL_UpdateDownload_f);
-    Cmd_AddCommand("updaterestart", CL_UpdateRestart_f);
+    // Cmd_AddCommand("openupdate", CL_OpenUpdate_f);
+    // Cmd_AddCommand("updatedownload", CL_UpdateDownload_f);
+    // Cmd_AddCommand("updaterestart", CL_UpdateRestart_f);
     Cmd_AddCommand("videofetch", CL_VideoFetch_f);
     if (!clUpdateDir[0]) {
         CL_UpdateExeDir();

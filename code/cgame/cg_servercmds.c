@@ -1675,14 +1675,14 @@ static void CG_ServerCommand(void) {
 
     if (!strcmp(cmd, "screenshot")) {
         if (!cg.demoPlayback) {
-            trap_SendConsoleCommand(va("screenshotncJPEG \"%s\"\n", CG_Argv(1)));
+            trap_SendConsoleCommand("screenshotncJPEG\n");
             CG_QueueSaveNotice("Screenshot Saved\n");
         }
         return;
     }
     if (!strcmp(cmd, "record")) {
         if (!cg.demoPlayback) {
-            trap_SendConsoleCommand(va("record \"%s\"\n", CG_Argv(1)));
+            trap_SendConsoleCommand("record\n");
         }
         return;
     }
