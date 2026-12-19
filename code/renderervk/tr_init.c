@@ -1170,6 +1170,10 @@ static void GfxInfo( void )
 	ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n", glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits );
 #ifdef USE_VULKAN
 	ri.Printf( PRINT_ALL, " presentation: %s\n", vk_format_string( vk.present_format.format ) );
+#ifdef _WIN32
+	ri.Printf( PRINT_ALL, " Vulkan exclusive fullscreen: %s\n", !vk.fullScreenExclusiveExt ?
+		"driver default (extension unavailable)" : vk.exclusiveDisallowed ? "disallowed" : "driver default" );
+#endif
 	if ( vk.color_format != vk.present_format.format ) {
 		ri.Printf( PRINT_ALL, " color: %s\n", vk_format_string( vk.color_format ) );
 	}
@@ -1309,6 +1313,7 @@ static void R_Register( void )
 	ri.Cmd_AddCommand( "screenshotJPEG", R_ScreenShot_f );
 	ri.Cmd_AddCommand( "screenshotPNG", R_ScreenShot_f );
 	ri.Cmd_AddCommand( "gfxinfo", GfxInfo_f );
+	ri.Cmd_AddCommand( "monitorlist", GLimp_MonitorList_f );
 	ri.Cmd_AddCommand( "modelist", R_ModeList_f );
 	ri.Cmd_AddCommand( "fontlist", R_FontList_f );
 #ifdef USE_VULKAN
@@ -1837,6 +1842,7 @@ static void RE_Shutdown( qboolean destroyWindow ) {
 	ri.Cmd_RemoveCommand( "shaderlist" );
 	ri.Cmd_RemoveCommand( "skinlist" );
 	ri.Cmd_RemoveCommand( "gfxinfo" );
+	ri.Cmd_RemoveCommand( "monitorlist" );
 	ri.Cmd_RemoveCommand( "fontlist" );
 	ri.Cmd_RemoveCommand( "shaderstate" );
 #ifdef USE_VULKAN

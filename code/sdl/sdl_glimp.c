@@ -56,8 +56,20 @@ static qboolean glimp_vulkan;
 static PFN_vkGetInstanceProcAddr qvkGetInstanceProcAddr;
 #endif
 
+static void GLimp_ClearProcAddresses(void);
+
+static int GLimp_Api(void) {
+#ifdef USE_VULKAN_API
+    if (glimp_vulkan) {
+        return 2;
+    }
+#endif
+    return 1;
+}
+
 cvar_t* r_allowSoftwareGL;
 cvar_t* r_centerWindow;
+cvar_t* r_monitor;
 cvar_t* r_sdlDriver;
 cvar_t* r_preferOpenGLES;
 
@@ -97,6 +109,16 @@ QGL_EXT_direct_state_access_PROCS;
 
 void GLimp_Shutdown(void) {
     ri.IN_Shutdown();
+
+    if (SDL_window && ri.KeepWindow && ri.KeepWindow()) {
+        if (SDL_glContext != NULL) {
+            GLimp_ClearProcAddresses();
+            SDL_GL_DestroyContext(SDL_glContext);
+            SDL_glContext = NULL;
+        }
+        SDL_window = NULL;
+        return;
+    }
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
@@ -341,6 +363,67 @@ static void GLimp_ClearProcAddresses(void) {
 #undef GLE
 }
 
+static SDL_DisplayID GLimp_ChosenDisplay(void) {
+    SDL_DisplayID* displays;
+    SDL_DisplayID chosen = 0;
+    int count = 0;
+
+    if (!r_monitor || r_monitor->integer <= 0) {
+        return 0;
+    }
+    displays = SDL_GetDisplays(&count);
+    if (displays && r_monitor->integer <= count) {
+        chosen = displays[r_monitor->integer - 1];
+    }
+    SDL_free(displays);
+    return chosen;
+}
+
+void GLimp_MonitorList_f(void) {
+    SDL_DisplayID* displays;
+    SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+    SDL_DisplayID current = SDL_window ? SDL_GetDisplayForWindow(SDL_window) : 0;
+    int count = 0, i;
+
+    displays = SDL_GetDisplays(&count);
+    for (i = 0; displays && i < count; i++) {
+        const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(displays[i]);
+        const char* name = SDL_GetDisplayName(displays[i]);
+
+        ri.Printf(PRINT_ALL, "%d: %s, %dx%d @ %.0f Hz%s%s\n", i + 1, name ? name : "?", mode ? mode->w : 0,
+                  mode ? mode->h : 0, mode ? mode->refresh_rate : 0.0f, displays[i] == primary ? " (primary)" : "",
+                  displays[i] == current ? " (in use)" : "");
+    }
+    SDL_free(displays);
+    if (count <= 0) {
+        ri.Printf(PRINT_ALL, "no monitors found\n");
+        return;
+    }
+    if (r_monitor && r_monitor->integer > count) {
+        ri.Printf(PRINT_ALL, "r_monitor %d: there is no monitor %d, plays on the monitor the window is on\n",
+                  r_monitor->integer, r_monitor->integer);
+    } else {
+        ri.Printf(PRINT_ALL, "r_monitor %d: %s\n", r_monitor ? r_monitor->integer : 0,
+                  r_monitor && r_monitor->integer > 0 ? "plays on that monitor" : "plays on the monitor the window is on");
+    }
+}
+
+static qboolean GLimp_PointOnDisplay(const SDL_Point* point) {
+    int count = 0, i;
+    SDL_DisplayID* displays = SDL_GetDisplays(&count);
+    qboolean inside = qfalse;
+
+    for (i = 0; displays && i < count && !inside; i++) {
+        SDL_Rect bounds;
+
+        if (SDL_GetDisplayBounds(displays[i], &bounds) && SDL_PointInRect(point, &bounds)) {
+            inside = qtrue;
+        }
+    }
+    SDL_free(displays);
+    return inside;
+}
+
 static void GLimp_PlaceWindow(qboolean center) {
     SDL_Rect usable;
     int x, y, w, h, nx, ny;
@@ -359,6 +442,17 @@ static void GLimp_PlaceWindow(qboolean center) {
     if (center) {
         nx = usable.x + (usable.w - w) / 2;
         ny = usable.y + (usable.h - h) / 2;
+    }
+    if (w + left + right <= usable.w) {
+        if (nx + w + right > usable.x + usable.w) {
+            nx = usable.x + usable.w - w - right;
+        }
+        if (nx - left < usable.x) {
+            nx = usable.x + left;
+        }
+    }
+    if (h + top + bottom <= usable.h && ny + h + bottom > usable.y + usable.h) {
+        ny = usable.y + usable.h - h - bottom;
     }
     if (ny - top < usable.y) {
         ny = usable.y + top;
@@ -436,6 +530,8 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
     int samples;
     int i = 0;
     SDL_Surface* icon = NULL;
+    SDL_Window* kept = NULL;
+    qboolean reused = qfalse;
     SDL_WindowFlags flags = SDL_WINDOW_OPENGL;
     SDL_DisplayMode desktopMode;
     const SDL_DisplayMode* desktop;
@@ -470,6 +566,9 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
             display = current;
         else
             ri.Printf(PRINT_DEVELOPER, "SDL_GetDisplayForWindow() failed: %s\n", SDL_GetError());
+    }
+    if (GLimp_ChosenDisplay()) {
+        display = GLimp_ChosenDisplay();
     }
 
     desktop = SDL_GetDesktopDisplayMode(display);
@@ -518,7 +617,7 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
 
         saved.x = xpos->integer;
         saved.y = ypos->integer;
-        if ((saved.x || saved.y) && SDL_GetDisplayForPoint(&saved)) {
+        if ((saved.x || saved.y) && GLimp_PointOnDisplay(&saved)) {
             x = saved.x;
             y = saved.y;
         }
@@ -528,6 +627,16 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
         GLimp_ClearProcAddresses();
         SDL_GL_DestroyContext(SDL_glContext);
         SDL_glContext = NULL;
+    }
+
+    if (SDL_window == NULL && ri.KeepWindow && ri.KeepWindow()) {
+        int count = 0;
+        SDL_Window** windows = SDL_GetWindows(&count);
+
+        if (windows && count == 1 && SDL_GetNumberProperty(SDL_GetWindowProperties(windows[0]), "qz.api", 0)) {
+            kept = windows[0];
+        }
+        SDL_free(windows);
     }
 
     if (SDL_window != NULL) {
@@ -565,6 +674,49 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
 
     stencilBits = r_stencilbits->value;
     samples = r_ext_multisample->value;
+
+    if (kept) {
+        SDL_PropertiesID props = SDL_GetWindowProperties(kept);
+
+        if (SDL_GetNumberProperty(props, "qz.api", 0) != GLimp_Api() ||
+            SDL_GetNumberProperty(props, "qz.fullscreen", -1) != fullscreen ||
+            SDL_GetNumberProperty(props, "qz.noborder", -1) != noborder ||
+            SDL_GetNumberProperty(props, "qz.color", -1) != colorBits ||
+            SDL_GetNumberProperty(props, "qz.depth", -1) != depthBits ||
+            SDL_GetNumberProperty(props, "qz.stencil", -1) != stencilBits ||
+            SDL_GetNumberProperty(props, "qz.samples", -1) != samples ||
+            SDL_GetNumberProperty(props, "qz.stereo", -1) != r_stereoEnabled->integer ||
+            SDL_GetNumberProperty(props, "qz.fixed", -1) != fixedFunction ||
+            SDL_GetNumberProperty(props, "qz.monitor", -1) != (r_monitor ? r_monitor->integer : 0) ||
+            (fullscreen && (SDL_GetNumberProperty(props, "qz.width", 0) != glConfig.vidWidth ||
+                            SDL_GetNumberProperty(props, "qz.height", 0) != glConfig.vidHeight))) {
+            SDL_GetWindowPosition(kept, &x, &y);
+            SDL_DestroyWindow(kept);
+            kept = NULL;
+        } else {
+            ri.Printf(PRINT_ALL, "...keeping the window\n");
+        }
+    }
+
+    if (!kept && GLimp_ChosenDisplay()) {
+        SDL_DisplayID chosen = GLimp_ChosenDisplay();
+        SDL_Rect bounds;
+
+        if (fullscreen) {
+            x = SDL_WINDOWPOS_CENTERED_DISPLAY(chosen);
+            y = SDL_WINDOWPOS_CENTERED_DISPLAY(chosen);
+        } else if (SDL_GetDisplayBounds(chosen, &bounds)) {
+            SDL_Point at;
+
+            at.x = x;
+            at.y = y;
+            if (r_centerWindow->integer || SDL_WINDOWPOS_ISUNDEFINED(x) || SDL_WINDOWPOS_ISUNDEFINED(y) ||
+                SDL_WINDOWPOS_ISCENTERED(x) || SDL_WINDOWPOS_ISCENTERED(y) || !SDL_PointInRect(&at, &bounds)) {
+                x = bounds.x + (bounds.w - glConfig.vidWidth) / 2;
+                y = bounds.y + (bounds.h - glConfig.vidHeight) / 2;
+            }
+        }
+    }
 
     numContexts = 0;
 
@@ -705,9 +857,19 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
 
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-        {
+        if (kept) {
+            int w, h;
+
+            SDL_window = kept;
+            kept = NULL;
+            reused = qtrue;
+            if (!fullscreen && SDL_GetWindowSize(SDL_window, &w, &h) && (w != glConfig.vidWidth || h != glConfig.vidHeight)) {
+                SDL_SetWindowSize(SDL_window, glConfig.vidWidth, glConfig.vidHeight);
+            }
+        } else {
             SDL_PropertiesID props = SDL_CreateProperties();
 
+            reused = qfalse;
             SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, CLIENT_WINDOW_TITLE);
             SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
             SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
@@ -724,14 +886,15 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
         }
 
 #ifdef _WIN32
-        if (!r_allowSoftwareGL->integer && GLimp_SoftwarePixelFormat()) {
+        if (!reused && !r_allowSoftwareGL->integer && GLimp_SoftwarePixelFormat()) {
             SDL_DestroyWindow(SDL_window);
             SDL_window = NULL;
             continue;
         }
 #endif
 
-        if (fullscreen == 1) {
+        if (reused) {
+        } else if (fullscreen == 1) {
             if (!GLimp_ApplyFullscreen(1)) {
                 SDL_DestroyWindow(SDL_window);
                 SDL_window = NULL;
@@ -746,7 +909,7 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
 
 #ifdef USE_VULKAN_API
         if (glimp_vulkan) {
-            glConfig.colorBits = testColorBits;
+            glConfig.colorBits = testColorBits == 24 ? 32 : testColorBits;
             glConfig.depthBits = testDepthBits;
             glConfig.stencilBits = testStencilBits;
             break;
@@ -829,6 +992,9 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
         SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &glConfig.stencilBits);
 
         glConfig.colorBits = realColorBits[0] + realColorBits[1] + realColorBits[2];
+        if (glConfig.colorBits == 24) {
+            glConfig.colorBits = 32;
+        }
 
         ri.Printf(PRINT_ALL, "Using %d color bits, %d depth, %d stencil display.\n",
                   glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits);
@@ -837,9 +1003,30 @@ static int GLimp_SetMode(int mode, int fullscreen, qboolean noborder, qboolean f
 
     SDL_DestroySurface(icon);
 
+    if (kept) {
+        SDL_DestroyWindow(kept);
+    }
+
     if (!SDL_window) {
         ri.Printf(PRINT_ALL, "Couldn't get a visual\n");
         return RSERR_INVALID_MODE;
+    }
+
+    {
+        SDL_PropertiesID props = SDL_GetWindowProperties(SDL_window);
+
+        SDL_SetNumberProperty(props, "qz.api", GLimp_Api());
+        SDL_SetNumberProperty(props, "qz.fullscreen", fullscreen);
+        SDL_SetNumberProperty(props, "qz.noborder", noborder);
+        SDL_SetNumberProperty(props, "qz.color", colorBits);
+        SDL_SetNumberProperty(props, "qz.depth", depthBits);
+        SDL_SetNumberProperty(props, "qz.stencil", stencilBits);
+        SDL_SetNumberProperty(props, "qz.samples", samples);
+        SDL_SetNumberProperty(props, "qz.stereo", r_stereoEnabled->integer);
+        SDL_SetNumberProperty(props, "qz.fixed", fixedFunction);
+        SDL_SetNumberProperty(props, "qz.monitor", r_monitor ? r_monitor->integer : 0);
+        SDL_SetNumberProperty(props, "qz.width", glConfig.vidWidth);
+        SDL_SetNumberProperty(props, "qz.height", glConfig.vidHeight);
     }
 
     GLimp_DetectAvailableModes();
@@ -1052,6 +1239,8 @@ static void GLimp_InitCvars(void) {
     r_allowSoftwareGL = ri.Cvar_Get("r_allowSoftwareGL", "0", CVAR_LATCH);
     r_sdlDriver = ri.Cvar_Get("r_sdlDriver", "", CVAR_ROM);
     r_centerWindow = ri.Cvar_Get("r_centerWindow", "0", CVAR_ARCHIVE | CVAR_LATCH);
+    r_monitor = ri.Cvar_Get("r_monitor", "0", CVAR_ARCHIVE | CVAR_LATCH);
+    ri.Cvar_CheckRange(r_monitor, 0, 16, qtrue);
     r_preferOpenGLES = ri.Cvar_Get("r_preferOpenGLES", "-1", CVAR_ARCHIVE | CVAR_LATCH);
 
 }

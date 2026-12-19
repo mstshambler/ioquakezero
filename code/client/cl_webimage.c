@@ -793,7 +793,11 @@ static void CL_WebImage_ClearCache(void) {
 }
 
 void CL_WebImage_Init(void) {
-    cl_webImages = Cvar_Get("cl_webImages", "1", CVAR_ARCHIVE);
+    // Shama: no client updates
+    cl_webImages = Cvar_Get("cl_webImages", "0", CVAR_ROM);
+    if (cl_webImages->integer) {
+        Cvar_Set("cl_webImages", "0");
+    }
     cl_webImageMaxKB = Cvar_Get("cl_webImageMaxKB", "8192", CVAR_ARCHIVE);
     CL_WebImage_ClearCache();
 }

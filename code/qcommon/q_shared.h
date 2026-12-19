@@ -37,7 +37,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define STEAMPATH_APPID         "282440"
 
 #ifndef PRODUCT_VERSION
-#define PRODUCT_VERSION "4.0.0-preview-3"
+#define PRODUCT_VERSION "4.0.0-preview-4"
 #endif
 
 #ifndef PRODUCT_DATE
@@ -716,6 +716,7 @@ void QDECL Com_Printf(const char* msg, ...) __attribute__((format(printf, 1, 2))
 
 #define CVAR_USERSAVE        0x080000
 #define CVAR_NOTABCOMPLETE   0x200000
+#define CVAR_SERVER_CREATED  0x400000
 #define CVAR_MODIFIED 0x40000000
 #define CVAR_NONEXISTENT 0x80000000
 

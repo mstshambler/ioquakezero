@@ -230,6 +230,9 @@ static const cmdHelp_t cmdHelp[] = {
     {"minimize", "minimises the window"},
 
     {"gfxinfo", "prints the video driver, the context and what it supports"},
+    {"queue", "shows the wait for a slot on a full server\n"
+              "usage: queue [go|cancel]; go joins when a slot is free, cancel stops waiting"},
+    {"monitorlist", "lists the monitors with their number for r_monitor, name, resolution and refresh rate"},
     {"gfxmeminfo", "prints what the driver says about video memory"},
     {"modelist", "prints the video modes r_mode can name"},
     {"imagelist", "prints the loaded textures and what they take"},
@@ -244,6 +247,7 @@ static const cmdHelp_t cmdHelp[] = {
     {"music", "plays background music\n"
               "usage: music <file> [looping file]"},
     {"s_stop", "stops every sound that is playing"},
+    {"s_deviceList", "List available audio output devices for /s_device."},
     {"s_list", "prints the loaded sounds"},
     {"s_info", "prints the sound device's format and buffer"},
     {"soundload", "prints where the time went while loading this map's sounds"},
@@ -258,6 +262,8 @@ static const cmdHelp_t cmdHelp[] = {
     {"changeVectors", "prints how often each network field changes, for the delta tables"},
     {"openupdate", "opens the download page of the newer version found at startup, if there is one"},
     {"openhudfolder", "opens the folder where your HUDs are saved, to add or take out HUD files"},
+    {"cm360", "sets the sensitivity by the centimeters the mouse travels for a full turn\n"
+              "usage: cm360 <cm per 360> <mouse DPI>; with m_cpi set the DPI is not needed, and with no arguments it shows the current value"},
     {"frametimes", "measures the real time between frames, in microseconds\n"
                    "usage: frametimes [frames]\n"
                    "this is what says whether something made the game smoother; com_speeds\n"

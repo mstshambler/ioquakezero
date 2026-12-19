@@ -72,6 +72,8 @@ void CG_DemoRewind(int snapshotNum, int serverCommandSequence) {
 
     memset(&cg, 0, sizeof(cg));
     memset(cg_entities, 0, sizeof(cg_entities));
+    cg.demoPlayback = qtrue;
+    cg.seeking = qtrue;
     cg.clientNum = clientNum;
     cg.race.nextCheckpointEnt = -1;
     cg.race.nextNextCheckpointEnt = -1;
@@ -273,6 +275,16 @@ static snapshot_t* CG_ReadNextSnapshot(void) {
         }
 
         if (r) {
+            int i;
+
+            if (dest->ps.weapon < 0 || dest->ps.weapon >= MAX_WEAPONS) {
+                dest->ps.weapon = WP_NONE;
+            }
+            for (i = 0; i < dest->numEntities; i++) {
+                if (dest->entities[i].weapon < 0 || dest->entities[i].weapon >= MAX_WEAPONS) {
+                    dest->entities[i].weapon = WP_NONE;
+                }
+            }
             CG_AddLagometerSnapshotInfo(dest);
             return dest;
         }
