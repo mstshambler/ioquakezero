@@ -24,6 +24,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../game/bg_public.h"
 #include "cg_public.h"
 
+#define CG_NET_INDEXES 256
+
 #define NUM_OSP_LIGHTNING_STYLES 8
 #define NUM_LIGHTNING_SHADERS (NUM_LIGHTNING_STYLES + NUM_OSP_LIGHTNING_STYLES)
 
@@ -714,7 +716,7 @@ typedef struct {
 
     qboolean autoActionLive;
     qboolean autoActionEnded;
-    centity_t* hookEntities[MAX_CLIENTS];
+    centity_t* hookEntities[CG_NET_INDEXES];
 
     int followKillerTime;
 
@@ -723,6 +725,7 @@ typedef struct {
     int warmupTurn;
     int warmupState;
     int lastAutoFireTime;
+    int lastOwnFiringTime;
 
     int itemPickup;
     int itemPickupLast;
@@ -947,6 +950,7 @@ typedef struct {
 
     qhandle_t lightningShader[NUM_LIGHTNING_SHADERS];
     qhandle_t lightningFadedShader[NUM_LIGHTNING_SHADERS];
+    qhandle_t lightningTintedShader[NUM_LIGHTNING_SHADERS];
 
     qhandle_t grapplingChainShader;
 
@@ -974,6 +978,7 @@ typedef struct {
     qhandle_t smokePuffRageProShader;
     qhandle_t shotgunSmokePuffShader;
     qhandle_t plasmaBallShader;
+    qhandle_t plasmaSquareShader;
     qhandle_t waterBubbleShader;
     qhandle_t bloodTrailShader;
     qhandle_t bloodSprayShaders[4];
@@ -1031,6 +1036,8 @@ typedef struct {
     qhandle_t plasmaExplosionShader;
     qhandle_t bulletExplosionShader;
     qhandle_t rocketExplosionShader;
+    qhandle_t rocketSquareExplosionShader;
+    qhandle_t rocketSquareSkin;
     qhandle_t grenadeExplosionShader;
     qhandle_t bfgExplosionShader;
     qhandle_t bloodExplosionShader;
@@ -1446,7 +1453,7 @@ typedef struct {
     qhandle_t inlineDrawModel[MAX_MODELS];
     vec3_t inlineModelMidpoints[MAX_MODELS];
 
-    clientInfo_t clientinfo[MAX_CLIENTS];
+    clientInfo_t clientinfo[CG_NET_INDEXES];
 
     char teamChatMsgs[TEAMCHAT_HEIGHT][TEAMCHAT_WIDTH * 3 + 1];
     int teamChatMsgTimes[TEAMCHAT_HEIGHT];
@@ -1508,7 +1515,7 @@ extern centity_t cg_entities[MAX_GENTITIES];
 
 extern unsigned int g_colorWheel[26];
 extern vec3_t g_colorWheelNormalized[26];
-extern weaponInfo_t cg_weapons[MAX_WEAPONS];
+extern weaponInfo_t cg_weapons[CG_NET_INDEXES];
 extern itemInfo_t cg_items[MAX_ITEMS];
 extern markPoly_t cg_markPolys[MAX_MARK_POLYS];
 
@@ -1577,6 +1584,8 @@ extern vmCvar_t cg_addMarks;
 extern vmCvar_t cg_brassTime;
 extern vmCvar_t cg_bob;
 extern vmCvar_t cg_fallKick;
+extern vmCvar_t cg_smoothStep;
+extern vmCvar_t cg_smoothDucking;
 extern vmCvar_t cg_gun_frame;
 extern vmCvar_t cg_gun_x;
 extern vmCvar_t cg_gun_y;
@@ -1623,6 +1632,16 @@ extern vmCvar_t cg_tracerLength;
 extern vmCvar_t cg_autoswitch;
 extern vmCvar_t cg_itemFx;
 extern vmCvar_t cg_itemTimers;
+extern vmCvar_t cg_spawnPeek;
+extern vmCvar_t cg_spawnPeekSpawns;
+extern vmCvar_t cg_spawnPeekItems;
+extern vmCvar_t cg_spawnPeekScale;
+extern vmCvar_t cg_spawnPeekThroughWalls;
+extern vmCvar_t cg_spawnPeekSelf;
+extern vmCvar_t cg_spawnPeekPanel;
+extern vmCvar_t cg_spawnPeekHeat;
+extern vmCvar_t cg_spawnPeekSim;
+extern vmCvar_t cg_spawnPeekWeighted;
 extern vmCvar_t cg_simpleItems;
 extern vmCvar_t cg_skipItems;
 extern vmCvar_t cg_simpleItemsBob;
@@ -1836,7 +1855,8 @@ extern vmCvar_t cg_ambient;
 extern vmCvar_t ch_gameEvents;
 extern vmCvar_t ch_recordMessage;
 extern vmCvar_t cg_lightningOpacity;
-extern vmCvar_t cg_enemyLightningOpacity;
+extern vmCvar_t cg_lightningColor;
+extern vmCvar_t cg_drawAccuracy;
 extern vmCvar_t cg_demoSkipPauses;
 extern vmCvar_t cg_demoRecording;
 extern vmCvar_t cg_demoName;
@@ -1869,6 +1889,8 @@ extern vmCvar_t cg_damageReport;
 
 const char* CG_ConfigString(int index);
 const char* CG_Argv(int arg);
+#define CG_ValidTeam(t) ((t) >= TEAM_FREE && (t) < TEAM_NUM_TEAMS ? (t) : TEAM_SPECTATOR)
+void CG_SafeFileName(const char* in, char* out, int size, qboolean folders);
 
 void QDECL CG_Printf(const char* msg, ...) __attribute__((format(printf, 1, 2)));
 void QDECL CG_Error(const char* msg, ...) __attribute__((noreturn, format(printf, 1, 2)));
@@ -2056,6 +2078,7 @@ int CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, int mask);
 void CG_CapsuleTrace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, int mask);
 void CG_PredictPlayerState(void);
+void CG_ResetPredictionCache(void);
 void CG_LoadDeferredPlayers(void);
 void CG_LoadAvatars(void);
 qhandle_t CG_PlayerAvatar(const clientInfo_t* ci);
@@ -2089,6 +2112,12 @@ void CG_Weapon_f(void);
 void CG_RegisterWeapon(int weaponNum);
 int CG_WeaponForShortName(const char* name);
 void CG_RegisterItemVisuals(int itemNum);
+
+void CG_SpawnPeekInit(void);
+void CG_SpawnPeekFrame(void);
+void CG_SpawnPeekAddEntities(void);
+void CG_SpawnPeekDraw2D(void);
+void CG_SpawnPeekServerCommand(const char* cmd);
 
 void CG_FireWeapon(centity_t* cent);
 void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, impactSound_t soundType);
@@ -2261,6 +2290,7 @@ void trap_Cvar_Register(vmCvar_t* vmCvar, const char* varName, const char* defau
 void trap_Cvar_RegisterRange(vmCvar_t* vmCvar, const char* varName, const char* defaultValue,
                              const char* minValue, const char* maxValue, int flags);
 void trap_Cvar_Update(vmCvar_t* vmCvar);
+int trap_Cvar_Generation(void);
 void trap_Cvar_Set(const char* var_name, const char* value);
 void trap_Cvar_VariableStringBuffer(const char* var_name, char* buffer, int bufsize);
 float trap_Cvar_VariableValue(const char* var_name);

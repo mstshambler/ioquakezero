@@ -157,7 +157,7 @@ static void CG_SetClientTalking(int clientNum, int talking) {
 cg_t cg;
 cgs_t cgs;
 centity_t cg_entities[MAX_GENTITIES];
-weaponInfo_t cg_weapons[MAX_WEAPONS];
+weaponInfo_t cg_weapons[CG_NET_INDEXES];
 itemInfo_t cg_items[MAX_ITEMS];
 
 vmCvar_t cg_railTrailTime;
@@ -278,6 +278,8 @@ vmCvar_t cg_autoHop;
 vmCvar_t cg_predictLocalRailshots;
 vmCvar_t cg_bob;
 vmCvar_t cg_fallKick;
+vmCvar_t cg_smoothStep;
+vmCvar_t cg_smoothDucking;
 vmCvar_t cg_bubbleTrail;
 vmCvar_t cg_buzzerSound;
 vmCvar_t cg_crosshairBrightness;
@@ -358,6 +360,16 @@ vmCvar_t cg_impactSparksSize;
 vmCvar_t cg_impactSparksVelocity;
 vmCvar_t cg_itemFx;
 vmCvar_t cg_itemTimers;
+vmCvar_t cg_spawnPeek;
+vmCvar_t cg_spawnPeekSpawns;
+vmCvar_t cg_spawnPeekItems;
+vmCvar_t cg_spawnPeekScale;
+vmCvar_t cg_spawnPeekThroughWalls;
+vmCvar_t cg_spawnPeekSelf;
+vmCvar_t cg_spawnPeekPanel;
+vmCvar_t cg_spawnPeekHeat;
+vmCvar_t cg_spawnPeekSim;
+vmCvar_t cg_spawnPeekWeighted;
 vmCvar_t cg_killBeep;
 vmCvar_t cg_levelTimerDirection;
 vmCvar_t cg_lightningImpact;
@@ -394,7 +406,8 @@ vmCvar_t cg_ambient;
 vmCvar_t ch_gameEvents;
 vmCvar_t ch_recordMessage;
 vmCvar_t cg_lightningOpacity;
-vmCvar_t cg_enemyLightningOpacity;
+vmCvar_t cg_lightningColor;
+vmCvar_t cg_drawAccuracy;
 vmCvar_t cg_demoSkipPauses;
 vmCvar_t cg_demoRecording;
 vmCvar_t cg_demoName;
@@ -650,7 +663,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_gibFloatingOriginOffsetZ, "cg_gibFloatingOriginOffsetZ", "0", CVAR_ARCHIVE},
     {&cg_draw2D, "cg_draw2D", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_drawStatus, "cg_drawStatus", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_drawFPS, "cg_drawFPS", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_drawFPS, "cg_drawFPS", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_drawSnapshot, "cg_drawSnapshot", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_draw3dIcons, "cg_draw3dIcons", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_drawIcons, "cg_drawIcons", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -733,6 +746,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_predictLocalRailshots, "cg_predictLocalRailshots", "1", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_bob, "cg_bob", "0.25", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.0", "1.0"},
     {&cg_fallKick, "cg_fallKick", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_smoothStep, "cg_smoothStep", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_smoothDucking, "cg_smoothDucking", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_bubbleTrail, "cg_bubbleTrail", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_buzzerSound, "cg_buzzerSound", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_crosshairBrightness, "cg_crosshairBrightness", "1.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.0", "1.0"},
@@ -815,6 +830,16 @@ static cvarTable_t cvarTable[] = {
     {&cg_impactSparksVelocity, "cg_impactSparksVelocity", "128", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "-128", "128"},
     {&cg_itemFx, "cg_itemFx", "7", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "7"},
     {&cg_itemTimers, "cg_itemTimers", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeek, "cg_spawnPeek", "0", 0, "0", "1"},
+    {&cg_spawnPeekSpawns, "cg_spawnPeekSpawns", "1", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekItems, "cg_spawnPeekItems", "1", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekScale, "cg_spawnPeekScale", "1.0", CVAR_USERSAVE | CVAR_ARCHIVE, "0.5", "4.0"},
+    {&cg_spawnPeekThroughWalls, "cg_spawnPeekThroughWalls", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekSelf, "cg_spawnPeekSelf", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekPanel, "cg_spawnPeekPanel", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekHeat, "cg_spawnPeekHeat", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekSim, "cg_spawnPeekSim", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_spawnPeekWeighted, "cg_spawnPeekWeighted", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&cg_killBeep, "cg_killBeep", "7", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "16"},
     {&cg_levelTimerDirection, "cg_levelTimerDirection", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_lightningImpact, "cg_lightningImpact", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -823,7 +848,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_muzzleFlash, "cg_muzzleFlash", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_obituaryRowSize, "cg_obituaryRowSize", "5", CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "5"},
     {&cg_playerLean, "cg_playerLean", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "1"},
-    {&cg_plasmaStyle, "cg_plasmaStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
+    {&cg_plasmaStyle, "cg_plasmaStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "3"},
     {&cg_railStyle, "cg_railStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
     {&ch_animateRewardIcons, "ch_animateRewardIcons", "1", CVAR_ARCHIVE},
     {&cg_animateChatBalloon, "cg_animateChatBalloon", "1", CVAR_ARCHIVE},
@@ -852,11 +877,12 @@ static cvarTable_t cvarTable[] = {
     {&ch_gameEvents, "ch_gameEvents", "1", CVAR_ARCHIVE},
     {&ch_recordMessage, "ch_recordMessage", "1", CVAR_ARCHIVE},
     {&cg_lightningOpacity, "cg_lightningOpacity", "1", CVAR_ARCHIVE, "0", "1"},
-    {&cg_enemyLightningOpacity, "cg_enemyLightningOpacity", "1", CVAR_ARCHIVE},
+    {&cg_lightningColor, "cg_lightningColor", "0", CVAR_ARCHIVE},
+    {&cg_drawAccuracy, "cg_drawAccuracy", "0", CVAR_ARCHIVE, "0", "1"},
     {&cg_demoSkipPauses, "cg_demoSkipPauses", "1", CVAR_ARCHIVE},
     {&cg_demoRecording, "cl_demorecording", "0", CVAR_ROM},
     {&cg_demoName, "cl_demoname", "", CVAR_ROM},
-    {&cg_rocketStyle, "cg_rocketStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
+    {&cg_rocketStyle, "cg_rocketStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "3"},
     {&cg_raceBeep, "cg_raceBeep", "7", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "15"},
     {&cg_screenDamage_Self, "cg_screenDamage_Self", "0x00000000", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_screenDamage_Team, "cg_screenDamage_Team", "0x700000C8", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
@@ -965,7 +991,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_drawInputCmdsY, "cg_drawInputCmdsY", "240", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "480"},
     {&cg_drawSprites, "cg_drawSprites", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_drawSpriteSelf, "cg_drawSpriteSelf", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_enemyCrosshairNames, "cg_enemyCrosshairNames", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_enemyCrosshairNames, "cg_enemyCrosshairNames", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_enemyCrosshairNamesOpacity, "cg_enemyCrosshairNamesOpacity", "0.75", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_lowAmmoWeaponBarWarning, "cg_lowAmmoWeaponBarWarning", "2", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_selfOnTeamOverlay, "cg_selfOnTeamOverlay", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -1095,11 +1121,16 @@ void CG_RegisterCvars(void) {
 }
 
 void CG_UpdateCvars(void) {
-    int i;
+    static int seen = -1;
+    int i, now;
     cvarTable_t* cv;
 
-    for (i = 0, cv = cvarTable; i < cvarTableSize; i++, cv++) {
-        trap_Cvar_Update(cv->vmCvar);
+    now = trap_Cvar_Generation();
+    if (now != seen) {
+        seen = now;
+        for (i = 0, cv = cvarTable; i < cvarTableSize; i++, cv++) {
+            trap_Cvar_Update(cv->vmCvar);
+        }
     }
 
     if (!cg.loading) {
@@ -1444,6 +1475,24 @@ const char* CG_Argv(int arg) {
     trap_Argv(arg, buffer, sizeof(buffer));
 
     return buffer;
+}
+
+void CG_SafeFileName(const char* in, char* out, int size, qboolean folders) {
+    int n = 0;
+
+    for (; *in && n < size - 1; in++) {
+        char c = *in;
+        char last = n ? out[n - 1] : '/';
+
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+            (c == '.' && last != '.' && last != '/') || (c == '/' && folders && last != '/' && last != '.')) {
+            out[n++] = c;
+        }
+    }
+    while (n && (out[n - 1] == '.' || out[n - 1] == '/')) {
+        n--;
+    }
+    out[n] = '\0';
 }
 
 static const char* CG_AnnouncerSound(const char* name) {
@@ -1909,6 +1958,7 @@ static void CG_RegisterGraphics(void) {
     cgs.media.blueProxMine = trap_R_RegisterModel("models/weaphits/proxmineb.md3");
 
     cgs.media.plasmaBallShader = trap_R_RegisterShader("sprites/plasma1");
+    cgs.media.plasmaSquareShader = trap_R_RegisterShader("qz/plasmaSquare");
     if (gorePack > 0) {
         cgs.media.bloodSprayShaders[0] = trap_R_RegisterShader("bloodSpray1");
         cgs.media.bloodSprayShaders[1] = trap_R_RegisterShader("bloodSpray2");
@@ -3566,6 +3616,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
 
     CG_RegisterCvars();
     CG_InitColorWheel();
+    CG_SpawnPeekInit();
 
     trap_Cvar_Set("ui_mainmenu", "0");
     trap_Cvar_Set("ui_intermission", "0");

@@ -1153,9 +1153,6 @@ static qboolean Steam_Load(void) {
     }
     st.lib = (void*)sd.lib;
     SD_Bind();
-#ifdef _WIN32
-    Steam_LoadOverlay();
-#endif
     return qtrue;
 #else
 #ifdef _WIN32
@@ -1333,6 +1330,14 @@ static void Steam_Start(qboolean started) {
     Cmd_AddCommand("steamservers", Steam_ServerList_f);
     Cmd_AddCommand("steamstatus", Steam_Status_f);
     Com_Printf("Steam API initialized.\n");
+}
+
+void Steam_Overlay(void) {
+#if defined(STEAM_DIRECT) && defined(_WIN32)
+    if (st.lib) {
+        Steam_LoadOverlay();
+    }
+#endif
 }
 
 void Steam_Init(void) {
@@ -2450,6 +2455,31 @@ const char* Steam_WorkshopFolder(int index, uint64_t* item) {
     }
     *item = ws.folderItems[index];
     return ws.folderUnused[index] ? "" : ws.folders[index];
+}
+
+void Steam_WorkshopAddFolder(uint64_t item, const char* folder) {
+    int i;
+
+    for (i = 0; i < STEAM_WORKSHOP_FOLDERS; i++) {
+        if (!ws.folders[i][0] || ws.folderItems[i] == item) {
+            Q_strncpyz(ws.folders[i], folder, sizeof(ws.folders[i]));
+            ws.folderItems[i] = item;
+            ws.folderUnused[i] = qfalse;
+            return;
+        }
+    }
+}
+
+qboolean Steam_WorkshopRoot(char* buf, int size) {
+    const char* steam = Cvar_VariableString("fs_steampath");
+
+    if (!steam[0]) {
+        buf[0] = '\0';
+        return qfalse;
+    }
+    Com_sprintf(buf, size, "%s%c..%c..%cworkshop%ccontent%c%s", steam, PATH_SEP, PATH_SEP, PATH_SEP, PATH_SEP,
+                PATH_SEP, STEAM_APP_ID);
+    return qtrue;
 }
 
 void Steam_WorkshopServerItems(const char* list) {

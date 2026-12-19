@@ -432,6 +432,9 @@ void CG_ParseTeamStats_TDM(void) {
     int* row;
 
     slot = atoi(CG_Argv(1));
+    if (slot < 0 || slot >= (int)ARRAY_LEN(cg.teamStats)) {
+        return;
+    }
     row = cg.teamStats[slot].fields;
 
     row[0] = atoi(CG_Argv(2));
@@ -453,6 +456,9 @@ void CG_ParseTeamStats_CA(void) {
     int k;
 
     slot = atoi(CG_Argv(1));
+    if (slot < 0 || slot >= (int)ARRAY_LEN(cg.teamStats)) {
+        return;
+    }
     row = cg.teamStats[slot].fields;
 
     row[7] = atoi(CG_Argv(2));
@@ -469,6 +475,9 @@ void CG_ParseTeamStats_CTF(void) {
     int* row;
 
     slot = atoi(CG_Argv(1));
+    if (slot < 0 || slot >= (int)ARRAY_LEN(cg.teamStats)) {
+        return;
+    }
     row = cg.teamStats[slot].fields;
 
     row[0] = atoi(CG_Argv(2));

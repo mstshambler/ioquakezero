@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 cvar_t* cvar_vars = NULL;
 cvar_t* cvar_cheats;
 int cvar_modifiedFlags;
+static int cvar_generation;
 
 #define MAX_CVARS 8192
 cvar_t cvar_indexes[MAX_CVARS];
@@ -32,6 +33,10 @@ int cvar_numIndexes;
 
 #define FILE_HASH_SIZE 256
 static cvar_t* hashTable[FILE_HASH_SIZE];
+
+int Cvar_Generation(void) {
+    return cvar_generation;
+}
 
 static void Cvar_ComputeNumeric(cvar_t* var) {
     const char* s = var->string;
@@ -174,7 +179,7 @@ void Cvar_CommandCompletion(void (*callback)(const char* s)) {
     cvar_t* cvar;
 
     for (cvar = cvar_vars; cvar; cvar = cvar->next) {
-        if (cvar->name && !(cvar->flags & CVAR_NOTABCOMPLETE))
+        if (cvar->name && !(cvar->flags & CVAR_NOTABCOMPLETE) && !Cvar_IsUnknown(cvar))
             callback(cvar->name);
     }
 }
@@ -296,6 +301,13 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, int flags) {
                 flags &= ~CVAR_VM_CREATED;
         }
 
+        if (var->flags & CVAR_SERVER_CREATED) {
+            if (!(flags & CVAR_SERVER_CREATED))
+                var->flags &= ~CVAR_SERVER_CREATED;
+        } else {
+            flags &= ~CVAR_SERVER_CREATED;
+        }
+
         if (var->flags & CVAR_USER_CREATED) {
             var->flags &= ~CVAR_USER_CREATED;
             Z_Free(var->resetString);
@@ -354,6 +366,7 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, int flags) {
     var->string = CopyString(var_value);
     var->modified = qtrue;
     var->modificationCount = 1;
+    cvar_generation++;
     Cvar_ComputeNumeric(var);
     var->resetString = CopyString(var_value);
     var->validate = qfalse;
@@ -449,11 +462,48 @@ cvar_t* Cvar_GetRange(const char* var_name, const char* var_value, const char* m
     return var;
 }
 
+static qboolean Cvar_HasPrefix(const char* name, const char* const* prefixes, int count) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (!Q_stricmpn(name, prefixes[i], (int)strlen(prefixes[i]))) {
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
+qboolean Cvar_IsUnknown(const cvar_t* var) {
+    static const char* const engine[] = {"cg_", "cl_", "cm_", "com_", "con_", "fs_", "net_", "sv_", "ui_", "vid_"};
+    static const char* const brief[] = {"g_", "in_", "m_", "r_", "s_"};
+
+    if (!(var->flags & CVAR_USER_CREATED) || !com_dedicated || com_dedicated->integer) {
+        return qfalse;
+    }
+    if (strpbrk(var->string, " \t;") || Cmd_Exists(var->string)) {
+        return qfalse;
+    }
+    if (!Cvar_HasPrefix(var->name, engine, ARRAY_LEN(engine)) &&
+        (!Cvar_HasPrefix(var->name, brief, ARRAY_LEN(brief)) || strspn(var->string, "0123456789.-") != strlen(var->string))) {
+        return qfalse;
+    }
+    return !Cvar_BuiltInName(var->name);
+}
+
+void Cvar_PrintUnknown(const cvar_t* var, printf_t print) {
+    print("unknown cvar \"%s\": its value \"%s" S_COLOR_WHITE "\" was set by a config or script and has no effect\n", var->name, var->string);
+}
+
 void Cvar_Print(cvar_t* v) {
+    if (Cvar_IsUnknown(v)) {
+        Cvar_PrintUnknown(v, Com_Printf);
+        return;
+    }
+
     Com_Printf("\"%s\" is:\"%s" S_COLOR_WHITE "\"",
                v->name, v->string);
 
-    if (!(v->flags & CVAR_ROM)) {
+    if (!(v->flags & (CVAR_ROM | CVAR_USER_CREATED))) {
         Com_Printf(" default:\"%s" S_COLOR_WHITE "\"", v->resetString);
     }
     if (v->minString) {
@@ -548,6 +598,7 @@ cvar_t* Cvar_Set2(const char* var_name, const char* value, qboolean force) {
             var->latchedString = CopyString(Cvar_RangeValue(var, value));
             var->modified = qtrue;
             var->modificationCount++;
+            cvar_generation++;
             return var;
         }
     } else {
@@ -562,6 +613,7 @@ cvar_t* Cvar_Set2(const char* var_name, const char* value, qboolean force) {
 
     var->modified = qtrue;
     var->modificationCount++;
+    cvar_generation++;
 
     Z_Free(var->string);
 
@@ -759,6 +811,7 @@ void Cvar_Set_f(void) {
     if (!v) {
         return;
     }
+    v->flags &= ~CVAR_SERVER_CREATED;
     if (cmd[3] == 'a') {
         if (!(v->flags & CVAR_ARCHIVE)) {
             v->flags |= CVAR_ARCHIVE;
@@ -794,6 +847,9 @@ void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly) 
         }
 
         if (!((var->flags & CVAR_ARCHIVE) || (var->flags & CVAR_REPLICATE)))
+            continue;
+
+        if (Cvar_IsUnknown(var))
             continue;
 
         value = var->factoryString ? var->factoryString : var->latchedString ? var->latchedString : var->string;
@@ -1124,6 +1180,9 @@ void Cvar_EnumHelp(helpSearchCallback_t callback, const char* pattern) {
     }
 
     for (var = cvar_vars; var; var = var->next) {
+        if (Cvar_IsUnknown(var)) {
+            continue;
+        }
         if (var->name) {
             callback(var->name, var->description, pattern, qtrue);
         }

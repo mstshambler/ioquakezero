@@ -47,6 +47,14 @@ static qboolean mouseActive = qfalse;
 static cvar_t* in_mouse = NULL;
 static cvar_t* in_mouseMode = NULL;
 static cvar_t* in_nograb;
+static cvar_t* in_focusDelay;
+static Uint64 in_focusTime;
+
+static qboolean IN_FocusSettling(Uint64 timestamp) {
+    if (!in_focusDelay || in_focusDelay->integer <= 0 || !in_focusTime || timestamp < in_focusTime)
+        return qfalse;
+    return timestamp - in_focusTime < SDL_MS_TO_NS((Uint64)in_focusDelay->integer) ? qtrue : qfalse;
+}
 
 static cvar_t* in_joystick = NULL;
 static cvar_t* in_joystickThreshold = NULL;
@@ -945,6 +953,13 @@ static void IN_ProcessEvents(void) {
                 if (e.key.repeat && Key_GetCatcher() == 0)
                     break;
 
+                if (IN_FocusSettling(e.key.timestamp)) {
+                    if (e.key.scancode < SDL_SCANCODE_COUNT)
+                        keyDownNum[e.key.scancode] = 0;
+                    lastKeyDown = K_CONSOLE;
+                    break;
+                }
+
                 if ((key = IN_TranslateSDLToQ3Key(&e.key, qtrue)))
                     Com_QueueEvent(in_eventTime, SE_KEY, key, qtrue, 0, NULL);
 
@@ -1044,6 +1059,8 @@ static void IN_ProcessEvents(void) {
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
             case SDL_EVENT_MOUSE_BUTTON_UP: {
                 int b;
+                if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && IN_FocusSettling(e.button.timestamp))
+                    break;
                 switch (e.button.button) {
                     case SDL_BUTTON_LEFT:
                         b = K_MOUSE1;
@@ -1150,6 +1167,7 @@ static void IN_ProcessEvents(void) {
                 Cvar_SetValue("com_unfocused", 1);
                 break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                in_focusTime = e.window.timestamp;
                 Cvar_SetValue("com_unfocused", 0);
                 break;
 
@@ -1348,6 +1366,10 @@ static void IN_HookWindow(qboolean hook) {
                                                               SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL)
                                : NULL;
 
+        if (in_hwnd && in_hwnd != hwnd) {
+            in_hwnd = NULL;
+            in_sdlWndProc = NULL;
+        }
         if (hwnd && !in_hwnd) {
             in_sdlWndProc = (WNDPROC)SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)IN_SizingWndProc);
             if (in_sdlWndProc) {
@@ -1357,9 +1379,9 @@ static void IN_HookWindow(qboolean hook) {
     } else if (in_hwnd) {
         if ((WNDPROC)GetWindowLongPtrW(in_hwnd, GWLP_WNDPROC) == IN_SizingWndProc) {
             SetWindowLongPtrW(in_hwnd, GWLP_WNDPROC, (LONG_PTR)in_sdlWndProc);
+            in_hwnd = NULL;
+            in_sdlWndProc = NULL;
         }
-        in_hwnd = NULL;
-        in_sdlWndProc = NULL;
     }
 }
 
@@ -1418,6 +1440,49 @@ static void IN_WinKeyStop(void) {
     in_winKeyStop = NULL;
 }
 
+static void IN_ShortcutKeys(qboolean off) {
+    static int state = -1;
+    static STICKYKEYS sticky = {sizeof(STICKYKEYS), 0};
+    static TOGGLEKEYS toggle = {sizeof(TOGGLEKEYS), 0};
+    static FILTERKEYS filter = {sizeof(FILTERKEYS), 0};
+
+    if (state < 0) {
+        if (!off) {
+            return;
+        }
+        SystemParametersInfoW(SPI_GETSTICKYKEYS, sizeof(sticky), &sticky, 0);
+        SystemParametersInfoW(SPI_GETTOGGLEKEYS, sizeof(toggle), &toggle, 0);
+        SystemParametersInfoW(SPI_GETFILTERKEYS, sizeof(filter), &filter, 0);
+        state = 0;
+    }
+    if ((int)off == state) {
+        return;
+    }
+    state = off;
+    if (off) {
+        STICKYKEYS stickyOff = sticky;
+        TOGGLEKEYS toggleOff = toggle;
+        FILTERKEYS filterOff = filter;
+
+        if (!(stickyOff.dwFlags & SKF_STICKYKEYSON)) {
+            stickyOff.dwFlags &= ~(SKF_HOTKEYACTIVE | SKF_CONFIRMHOTKEY);
+            SystemParametersInfoW(SPI_SETSTICKYKEYS, sizeof(stickyOff), &stickyOff, 0);
+        }
+        if (!(toggleOff.dwFlags & TKF_TOGGLEKEYSON)) {
+            toggleOff.dwFlags &= ~(TKF_HOTKEYACTIVE | TKF_CONFIRMHOTKEY);
+            SystemParametersInfoW(SPI_SETTOGGLEKEYS, sizeof(toggleOff), &toggleOff, 0);
+        }
+        if (!(filterOff.dwFlags & FKF_FILTERKEYSON)) {
+            filterOff.dwFlags &= ~(FKF_HOTKEYACTIVE | FKF_CONFIRMHOTKEY);
+            SystemParametersInfoW(SPI_SETFILTERKEYS, sizeof(filterOff), &filterOff, 0);
+        }
+    } else {
+        SystemParametersInfoW(SPI_SETSTICKYKEYS, sizeof(sticky), &sticky, 0);
+        SystemParametersInfoW(SPI_SETTOGGLEKEYS, sizeof(toggle), &toggle, 0);
+        SystemParametersInfoW(SPI_SETFILTERKEYS, sizeof(filter), &filter, 0);
+    }
+}
+
 static void IN_WinKeyFrame(void) {
     const qboolean want = (winkey_disable->integer != 0) ? qtrue : qfalse;
 
@@ -1436,6 +1501,7 @@ static void IN_WinKeyFrame(void) {
 
     InterlockedExchange(&in_winKeyActive,
                         (want && SDL_window && (SDL_GetWindowFlags(SDL_window) & SDL_WINDOW_INPUT_FOCUS)) ? 1 : 0);
+    IN_ShortcutKeys((SDL_window && (SDL_GetWindowFlags(SDL_window) & SDL_WINDOW_INPUT_FOCUS)) ? qtrue : qfalse);
 }
 #endif
 
@@ -1477,6 +1543,7 @@ void IN_Init(void* windowData) {
     winkey_disable->modified = qtrue;
     in_mouseMode = Cvar_Get("in_mouseMode", "undefined", CVAR_ROM | CVAR_TEMP | CVAR_USERSAVE);
     in_nograb = Cvar_Get("in_nograb", "0", CVAR_TEMP);
+    in_focusDelay = Cvar_GetRange("in_focusDelay", "5", "0", "100", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_Get("in_raw_useWindowHandle", "0", CVAR_ARCHIVE);
 
     if (in_mouse->integer == 0) {
@@ -1538,6 +1605,7 @@ void IN_Shutdown(void) {
 #ifdef _WIN32
     IN_HookWindow(qfalse);
     IN_WinKeyStop();
+    IN_ShortcutKeys(qfalse);
 #endif
 
     SDL_StopTextInput(SDL_window);

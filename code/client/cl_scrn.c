@@ -399,12 +399,16 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame) {
             case CA_ACTIVE:
                 CL_CGameRendering(stereoFrame);
                 SCR_DrawDemoRecording();
+                if ((Key_GetCatcher() & KEYCATCH_CGAME) && !clc.demoplaying) {
+                    CL_SeasonDraw();
+                }
                 break;
         }
     }
 
     if (Key_GetCatcher() & KEYCATCH_UI && uivm && !CL_IntroCoversUI()) {
         VM_Call(uivm, UI_REFRESH, cls.realtime);
+        CL_SeasonDraw();
     }
 
     CL_DemoWindowDraw();
@@ -412,6 +416,8 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame) {
     CL_IntroDraw();
 
     SCR_DrawLicense();
+
+    CL_QueueDraw();
 
     if (!scr_noConsoleFrames) {
         Con_DrawConsole();

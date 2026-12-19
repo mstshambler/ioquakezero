@@ -860,11 +860,13 @@ static void CG_LoadWeapon(int weaponNum) {
             }
             for (i = 0; i < NUM_LIGHTNING_STYLES; i++) {
                 cgs.media.lightningFadedShader[i] = trap_R_RegisterShader(va("lightningBolt%iFaded", i + 1));
+                cgs.media.lightningTintedShader[i] = trap_R_RegisterShader(va("lightningBolt%iTinted", i + 1));
             }
             for (i = 0; i < NUM_OSP_LIGHTNING_STYLES; i++) {
                 cgs.media.lightningShader[NUM_LIGHTNING_STYLES + i] =
                     trap_R_RegisterShader(cg_ospLightningShaders[i]);
-                cgs.media.lightningFadedShader[NUM_LIGHTNING_STYLES + i] = 0;
+                cgs.media.lightningFadedShader[NUM_LIGHTNING_STYLES + i] =
+                    trap_R_RegisterShader(va("%sFaded", cg_ospLightningShaders[i]));
                 if (!cgs.media.lightningShader[NUM_LIGHTNING_STYLES + i] &&
                     trap_Cvar_VariableValue("developer") > 0.0f) {
                     CG_Printf("OSP lightning shader %s not found, style %i will use the default beam\n",
@@ -941,6 +943,8 @@ static void CG_LoadWeapon(int weaponNum) {
 
             weaponInfo->flashSound[0] = trap_S_RegisterSound("sound/weapons/rocket/rocklf1a.ogg", qfalse);
             cgs.media.rocketExplosionShader = trap_R_RegisterShader("rocketExplosion");
+            cgs.media.rocketSquareExplosionShader = trap_R_RegisterShader("qz/rocketSquareExplosion");
+            cgs.media.rocketSquareSkin = trap_R_RegisterSkin("models/ammo/rocket/qz_square.skin");
             break;
 
         case WP_PROX_LAUNCHER:
@@ -1043,7 +1047,7 @@ void CG_RegisterItemVisuals(int itemNum) {
     }
 
     if (item->giType == IT_POWERUP || item->giType == IT_HEALTH ||
-        item->giType == IT_ARMOR || item->giType == IT_HOLDABLE) {
+        item->giType == IT_ARMOR || item->giType == IT_HOLDABLE || item->giType == IT_TEAM) {
         if (item->world_model[1]) {
             itemInfo->models[1] = trap_R_RegisterModel(item->world_model[1]);
         }
@@ -1120,26 +1124,15 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles) {
     }
 }
 
-#define LIGHTNING_OPACITY_MIN_ENEMY 0.1f
-
 static float CG_LightningOpacity(int clientNum) {
-    int viewer = cg.predictedPlayerState.clientNum;
-    float opacity, least = 0.0f;
+    float opacity;
 
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS) {
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS || clientNum != cg.predictedPlayerState.clientNum) {
         return 1.0f;
     }
-    if (clientNum == viewer) {
-        opacity = (cg_lightningStyle.integer == 6) ? 0.0f : cg_lightningOpacity.value;
-    } else if (cgs.gametype < GT_TEAM || cgs.clientinfo[clientNum].team != cgs.clientinfo[viewer].team ||
-               cg.predictedPlayerState.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
-        opacity = cg_enemyLightningOpacity.value;
-        least = LIGHTNING_OPACITY_MIN_ENEMY;
-    } else {
-        return 1.0f;
-    }
-    if (opacity < least) {
-        return least;
+    opacity = (cg_lightningStyle.integer == 6) ? 0.0f : cg_lightningOpacity.value;
+    if (opacity < 0.0f) {
+        return 0.0f;
     }
     return opacity > 1.0f ? 1.0f : opacity;
 }
@@ -1234,7 +1227,24 @@ static void CG_LightningBolt(centity_t* cent, vec3_t origin) {
     beam.customShader = cgs.media.lightningShader[style];
 
     opacity = CG_LightningOpacity(cent->currentState.number);
-    if (opacity < 1.0f && cgs.media.lightningFadedShader[style]) {
+    if (cg_lightningColor.integer && cent->currentState.number == cg.predictedPlayerState.clientNum &&
+        style < NUM_LIGHTNING_STYLES && cgs.media.lightningTintedShader[style]) {
+        unsigned int color = (unsigned int)cg_lightningColor.integer;
+        float wave = 1.0f;
+        int c, k;
+
+        if (style == 0 || style == 2) {
+            wave = 1.0f + 0.5f * sin(cg.time * 0.001f * 7.1f * 2.0f * M_PI);
+        } else if (style == 4) {
+            wave = 1.0f + 0.1f * sin(cg.time * 0.001f * 3.0f * 2.0f * M_PI);
+        }
+        beam.customShader = cgs.media.lightningTintedShader[style];
+        for (k = 0; k < 3; k++) {
+            c = (int)(((color >> (24 - k * 8)) & 0xff) * wave);
+            beam.shaderRGBA[k] = (byte)(c > 255 ? 255 : c < 0 ? 0 : c);
+        }
+        beam.shaderRGBA[3] = (byte)((color & 0xff) * opacity);
+    } else if (opacity < 1.0f && cgs.media.lightningFadedShader[style]) {
         beam.customShader = cgs.media.lightningFadedShader[style];
         beam.shaderRGBA[0] = 255;
         beam.shaderRGBA[1] = 255;
@@ -1852,7 +1862,7 @@ void CG_DrawWeaponBar(void) {
     int isSpectating;
     int lowAmmoThreshold;
     vec4_t colorNormal = { 1.0f, 1.0f, 1.0f, 1.0f };
-    vec4_t colorLow    = { 1.0f, 0.8f, 0.2f, 0.8f };
+    vec4_t colorLow    = { 1.0f, 0.8f, 0.2f, 1.0f };
     vec4_t colorEmpty   = { 1.0f, 0.0f, 0.0f, 0.8f };
 
     if (cg.predictedPlayerState.stats[STAT_HEALTH] <= 0) {
@@ -1919,8 +1929,6 @@ void CG_DrawWeaponBar(void) {
         CG_SetWidescreen(WIDESCREEN_CENTER);
     }
 
-    lowAmmoThreshold = (int)cg_lowAmmoWeaponBarWarning.value;
-
     for (i = WP_MACHINEGUN; i < WP_NUM_WEAPONS; i++) {
         qboolean hasWeapon;
         qhandle_t icon;
@@ -1970,9 +1978,15 @@ void CG_DrawWeaponBar(void) {
 
                 Com_sprintf(ammoStr, sizeof(ammoStr), "%i", ammo);
 
-                if (ammo == 0) {
+                if (isSpectating) {
+                    colorNormal[3] = i == selectedWeapon ? 1.0f : 0.6f;
+                    colorLow[3] = i == selectedWeapon ? 1.0f : 0.6f;
+                    colorEmpty[3] = i == selectedWeapon ? 0.6f : 0.4f;
+                }
+                lowAmmoThreshold = (int)((float)maxAmmoStandard[i] * cg_lowAmmoWarningPercentile.value);
+                if (ammo == 0 && cg_lowAmmoWeaponBarWarning.integer) {
                     ammoColor = &colorEmpty;
-                } else if (lowAmmoThreshold > 0 && ammo < lowAmmoThreshold) {
+                } else if (ammo < lowAmmoThreshold && cg_lowAmmoWeaponBarWarning.value == 2.0f) {
                     ammoColor = &colorLow;
                 } else {
                     ammoColor = &colorNormal;
@@ -2249,7 +2263,7 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
             break;
         case WP_ROCKET_LAUNCHER:
             mod = cgs.media.dishFlashModel;
-            shader = cgs.media.rocketExplosionShader;
+            shader = cg_rocketStyle.integer == 3 ? cgs.media.rocketSquareExplosionShader : cgs.media.rocketExplosionShader;
             sfx = cgs.media.sfx_rockexp;
             mark = cgs.media.burnMarkShader;
             radius = 64;
@@ -2490,7 +2504,9 @@ static void CG_ShotgunPattern(vec3_t origin, vec3_t origin2, int seed, int other
     vec3_t forward, right, up;
 
     VectorSubtract(origin2, origin, forward);
-    VectorNormalize(forward);
+    if (VectorNormalize(forward) == 0.0f) {
+        return;
+    }
     PerpendicularVector(right, forward);
     CrossProduct(forward, right, up);
 

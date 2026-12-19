@@ -1,0 +1,12 @@
+name: Bug report
+description: Report a problem with the game, launcher or installer.
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Include your Quake Zero version and operating system if you can.
+      placeholder: ""
+    validations:
+      required: true

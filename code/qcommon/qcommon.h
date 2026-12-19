@@ -293,6 +293,7 @@ void Cmd_Init(void);
 void Cmd_AddCommand(const char* cmd_name, xcommand_t function);
 
 void Cmd_RemoveCommand(const char* cmd_name);
+qboolean Cmd_Exists(const char* cmd_name);
 
 typedef void (*completionFunc_t)(char* args, int argNum);
 
@@ -319,7 +320,7 @@ int Cmd_ArgOffset(int arg);
 int Cmd_ArgIndexFromOffset(int offset);
 qboolean Cmd_ArgQuoted(int arg);
 
-typedef void (QDECL* printf_t)(const char* fmt, ...);
+typedef void (QDECL* printf_t)(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 typedef void (*helpSearchCallback_t)(const char* name, const char* help, const char* pattern, qboolean isCvar);
 void Cmd_SetHelp(const char* cmd_name, const char* help);
 qboolean Cmd_GetHelp(const char* cmd_name, const char** name, const char** help, qboolean* fromModule);
@@ -335,6 +336,7 @@ void Cvar_RegisterRange(vmCvar_t* vmCvar, const char* varName, const char* defau
                         const char* minValue, const char* maxValue, int flags);
 
 void Cvar_Update(vmCvar_t* vmCvar);
+int Cvar_Generation(void);
 
 void Cvar_Set(const char* var_name, const char* value);
 
@@ -387,6 +389,9 @@ const char* Cmd_BuiltInHelp(const char* cmd_name);
 
 const char* Cvar_BuiltInHelp(const char* var_name);
 qboolean Cvar_BuiltInDecimal(const char* var_name);
+qboolean Cvar_BuiltInName(const char* var_name);
+qboolean Cvar_IsUnknown(const cvar_t* var);
+void Cvar_PrintUnknown(const cvar_t* var, printf_t print);
 void Cvar_PrintFirstHelpLine(const cvar_t* var, printf_t print);
 void Cvar_PrintFlags(const cvar_t* var, printf_t print);
 
@@ -414,6 +419,8 @@ void FS_Shutdown(qboolean closemfp);
 qboolean FS_ConditionalRestart(int checksumFeed, qboolean disconnect);
 void FS_Restart(int checksumFeed);
 void FS_WorkshopRestart(void);
+qboolean FS_WorkshopMounted(uint64_t item);
+uint64_t FS_WorkshopFindMap(const char* root, const char* map, char* folder, int size);
 void FS_WarmPrefix(const char* prefix);
 
 void FS_AddGameDirectory(const char* path, const char* dir);
@@ -449,6 +456,7 @@ fileHandle_t FS_FCreateOpenPipeFile(const char* filename);
 fileHandle_t FS_SV_FOpenFileWrite(const char* filename);
 long FS_SV_FOpenFileRead(const char* filename, fileHandle_t* fp);
 void FS_SV_Rename(const char* from, const char* to, qboolean safe);
+void FS_MarkDownloaded(const char* name);
 long FS_FOpenFileRead(const char* qpath, fileHandle_t* file, qboolean uniqueFILE);
 
 int FS_FileIsInPAK(const char* filename, int* pChecksum);
@@ -462,6 +470,7 @@ void FS_FCloseFile(fileHandle_t f);
 
 long FS_ReadFileDir(const char* qpath, void* searchPath, qboolean unpure, void** buffer);
 long FS_ReadFile(const char* qpath, void** buffer);
+long FS_ReadScriptFile(const char* qpath, void** buffer);
 
 void FS_ForceFlush(fileHandle_t f);
 
@@ -649,6 +658,7 @@ extern int time_frontend;
 extern int time_backend;
 
 extern int com_frameTime;
+extern int64_t com_frameStartUs;
 
 extern qboolean com_errorEntered;
 extern qboolean com_fullyInitialized;
@@ -713,6 +723,7 @@ void CL_UpdateApplyOnExit(void);
 void CL_Frame(int msec);
 void CL_LowLatencyWait(void);
 qboolean CL_SubMsecFrames(void);
+qboolean CL_InPlay(void);
 
 #define OFFICIAL_KEY_SIZE 65
 #define OFFICIAL_PROOF_BYTES 16

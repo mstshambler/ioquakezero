@@ -67,6 +67,8 @@ typedef struct searchpath_s {
 
 	pack_t* pack;
 	directory_t* dir;
+	qboolean workshop;
+	qboolean forced;
 } searchpath_t;
 
 static char fs_gamedir[MAX_OSPATH];
@@ -496,6 +498,53 @@ long FS_SV_FOpenFileRead(const char* filename, fileHandle_t* fp) {
 	}
 
 	return -1;
+}
+
+#define FS_DOWNLOADS_LIST "downloads.txt"
+
+static qboolean FS_WasDownloaded(const char* gamedir, const char* pakfile) {
+	char path[MAX_OSPATH], line[MAX_OSPATH], want[MAX_OSPATH];
+	FILE* f;
+	qboolean found = qfalse;
+	int n;
+
+	if (!fs_homepath || !fs_homepath->string[0]) {
+		return qfalse;
+	}
+	Com_sprintf(path, sizeof(path), "%s%c%s", fs_homepath->string, PATH_SEP, FS_DOWNLOADS_LIST);
+	f = Sys_FOpen(path, "rb");
+	if (!f) {
+		return qfalse;
+	}
+	Com_sprintf(want, sizeof(want), "%s/%s", gamedir, pakfile);
+	while (!found && fgets(line, sizeof(line), f)) {
+		n = (int)strlen(line);
+		while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
+			line[--n] = '\0';
+		}
+		found = !Q_stricmp(line, want);
+	}
+	fclose(f);
+	return found;
+}
+
+void FS_MarkDownloaded(const char* name) {
+	char path[MAX_OSPATH];
+	const char* slash = strrchr(name, '/');
+	FILE* f;
+
+	if (!fs_homepath || !fs_homepath->string[0] || !slash || strchr(name, '\n') || strchr(name, '\r')) {
+		return;
+	}
+	if (FS_WasDownloaded(va("%.*s", (int)(slash - name), name), slash + 1)) {
+		return;
+	}
+	Com_sprintf(path, sizeof(path), "%s%c%s", fs_homepath->string, PATH_SEP, FS_DOWNLOADS_LIST);
+	f = Sys_FOpen(path, "ab");
+	if (f) {
+		fprintf(f, "%s\n", name);
+		fclose(f);
+	}
 }
 
 void FS_SV_Rename(const char* from, const char* to, qboolean safe) {
@@ -984,12 +1033,45 @@ long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_
 	return -1;
 }
 
+static qboolean FS_IsOfficialSource(const searchpath_t* search) {
+	if (search->workshop) {
+		return qfalse;
+	}
+	if (search->dir) {
+		return qtrue;
+	}
+	return FS_IsEnginePak(search->pack) || !Q_stricmp(search->pack->pakBasename, "pak00");
+}
+
+static qboolean FS_IsMenuScript(const char* filename) {
+	int len = strlen(filename);
+
+	return FS_IsExt(filename, ".menu", len) ||
+	       (!Q_stricmpn(filename, "ui/", 3) && (FS_IsExt(filename, ".txt", len) || FS_IsExt(filename, ".h", len)));
+}
+
+static qboolean FS_IsStartupConfig(const char* filename) {
+	return !Q_stricmp(filename, "default.cfg") || !Q_stricmp(filename, "quakezero_default.cfg");
+}
+
+static qboolean FS_UnforcedHas(const char* filename) {
+	searchpath_t* search;
+
+	for (search = fs_searchpaths; search; search = search->next) {
+		if (!search->forced && FS_FOpenFileReadDir(filename, search, NULL, qfalse, qfalse) > 0) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 static qboolean FS_IsLocalConfig(const char* filename) {
 	static const char* const modes[] = {"ffa.cfg", "duel.cfg", "race.cfg", "tdm.cfg", "ca.cfg", "ctf.cfg", "1f.cfg",
 	                                    "ob.cfg", "har.cfg", "ft.cfg", "dom.cfg", "ad.cfg", "rr.cfg"};
 	int i;
 
-	if (!strcmp(filename, "autoexec.cfg") || !strcmp(filename, QZCONFIG_CFG) || !strcmp(filename, "server.cfg")) {
+	if (!strcmp(filename, "autoexec.cfg") || !strcmp(filename, QZCONFIG_CFG) || !strcmp(filename, "server.cfg") ||
+	    !strcmp(filename, "repconfig.cfg")) {
 		return qtrue;
 	}
 	for (i = 0; i < (int)ARRAY_LEN(modes); i++) {
@@ -1004,13 +1086,17 @@ long FS_FOpenFileRead(const char* filename, fileHandle_t* file, qboolean uniqueF
 	searchpath_t* search;
 	long len;
 	qboolean isLocalConfig;
+	qboolean noForced;
 
 	if (!fs_searchpaths)
 		Com_Error(ERR_FATAL, "Filesystem call made without initialization");
 
 	isLocalConfig = FS_IsLocalConfig(filename);
+	noForced = FS_IsMenuScript(filename) && FS_UnforcedHas(filename);
 	for (search = fs_searchpaths; search; search = search->next) {
-		if (isLocalConfig && search->pack)
+		if (isLocalConfig && (search->pack || search->workshop))
+			continue;
+		if (noForced && search->forced)
 			continue;
 
 		len = FS_FOpenFileReadDir(filename, search, file, uniqueFILE, qfalse);
@@ -1619,6 +1705,31 @@ static long FS_WebPak_ReadFile(const char* name, void** buffer) {
 
 long FS_ReadFile(const char* qpath, void** buffer) {
 	return FS_ReadFileDir(qpath, NULL, qfalse, buffer);
+}
+
+long FS_ReadScriptFile(const char* qpath, void** buffer) {
+	searchpath_t* search;
+	qboolean isLocalConfig;
+	qboolean isStartup;
+
+	if (!fs_searchpaths)
+		Com_Error(ERR_FATAL, "Filesystem call made without initialization");
+
+	isLocalConfig = FS_IsLocalConfig(qpath);
+	isStartup = FS_IsStartupConfig(qpath);
+	for (search = fs_searchpaths; search; search = search->next) {
+		if (search->forced)
+			continue;
+		if (isLocalConfig && (search->pack || search->workshop))
+			continue;
+		if (isStartup && !FS_IsOfficialSource(search))
+			continue;
+		if (FS_FOpenFileReadDir(qpath, search, NULL, qfalse, qfalse) > 0)
+			return FS_ReadFileDir(qpath, search, qfalse, buffer);
+	}
+	if (buffer)
+		*buffer = NULL;
+	return -1;
 }
 
 void FS_FreeFile(void* buffer) {
@@ -2625,6 +2736,7 @@ void FS_AddGameDirectory(const char* path, const char* dir) {
 
 			search = Z_Malloc(sizeof(searchpath_t));
 			search->pack = pak;
+			search->forced = !pak->engine && FS_WasDownloaded(dir, pakfiles[pakfilesi]);
 			search->next = fs_searchpaths;
 			fs_searchpaths = search;
 
@@ -3327,7 +3439,7 @@ static void FS_CopyFromSteam(void) {
 }
 #endif
 
-static void FS_AddWorkshopDir(const char* folder, qboolean skipPaks, uint64_t item) {
+static void FS_AddWorkshopDir(const char* folder, qboolean skipPaks, uint64_t item, qboolean forced) {
 	char savedGamedir[MAX_OSPATH];
 	char curpath[MAX_OSPATH + 1];
 	searchpath_t* before = fs_searchpaths;
@@ -3348,6 +3460,8 @@ static void FS_AddWorkshopDir(const char* folder, qboolean skipPaks, uint64_t it
 		sp->dir = Z_Malloc(sizeof(*sp->dir));
 		Q_strncpyz(sp->dir->path, folder, sizeof(sp->dir->path));
 		Q_strncpyz(sp->dir->fullpath, curpath, sizeof(sp->dir->fullpath));
+		sp->workshop = qtrue;
+		sp->forced = forced;
 		sp->next = fs_searchpaths;
 		fs_searchpaths = sp;
 		return;
@@ -3356,6 +3470,8 @@ static void FS_AddWorkshopDir(const char* folder, qboolean skipPaks, uint64_t it
 	FS_AddGameDirectory(folder, "");
 	Q_strncpyz(fs_gamedir, savedGamedir, sizeof(fs_gamedir));
 	for (sp = fs_searchpaths; sp && sp != before; sp = sp->next) {
+		sp->workshop = qtrue;
+		sp->forced = forced;
 		if (sp->pack) {
 			sp->pack->workshopId = item;
 		}
@@ -3405,12 +3521,62 @@ static void FS_AddWorkshop(void) {
 	count = Steam_WorkshopSubscribed(items, ARRAY_LEN(items));
 	for (i = 0; i < count; i++) {
 		if (Steam_WorkshopPath(items[i], folder, sizeof(folder))) {
-			FS_AddWorkshopDir(folder, skipPaks, items[i]);
+			FS_AddWorkshopDir(folder, skipPaks, items[i], qfalse);
 		}
 	}
 	for (i = 0; (path = Steam_WorkshopFolder(i, &item)) != NULL; i++) {
-		FS_AddWorkshopDir(path, skipPaks, item);
+		FS_AddWorkshopDir(path, skipPaks, item, qtrue);
 	}
+}
+
+qboolean FS_WorkshopMounted(uint64_t item) {
+	searchpath_t* sp;
+
+	for (sp = fs_searchpaths; sp; sp = sp->next) {
+		if (sp->pack && sp->pack->workshopId == item) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+uint64_t FS_WorkshopFindMap(const char* root, const char* map, char* folder, int size) {
+	char dir[MAX_OSPATH], pak[MAX_OSPATH], target[MAX_QPATH];
+	char** items;
+	char** paks;
+	int numItems, numPaks, i, j;
+	unsigned long long id;
+	uint64_t found = 0;
+	unzFile uf;
+
+	if (!root[0] || !map[0] || strchr(map, '/') || strchr(map, '\\') || strstr(map, "..")) {
+		return 0;
+	}
+	Com_sprintf(target, sizeof(target), "maps/%s.bsp", map);
+	items = Sys_ListFiles(root, "/", NULL, &numItems, qfalse);
+	for (i = 0; i < numItems && !found; i++) {
+		id = 0;
+		if (sscanf(items[i], "%llu", &id) != 1 || !id) {
+			continue;
+		}
+		Com_sprintf(dir, sizeof(dir), "%s%c%s", root, PATH_SEP, items[i]);
+		paks = Sys_ListFiles(dir, ".pk3", NULL, &numPaks, qfalse);
+		for (j = 0; j < numPaks && !found; j++) {
+			Com_sprintf(pak, sizeof(pak), "%s%c%s", dir, PATH_SEP, paks[j]);
+			uf = unzOpen(pak);
+			if (!uf) {
+				continue;
+			}
+			if (unzLocateFile(uf, target, 2) == UNZ_OK) {
+				found = (uint64_t)id;
+				Q_strncpyz(folder, dir, size);
+			}
+			unzClose(uf);
+		}
+		Sys_FreeFileList(paks);
+	}
+	Sys_FreeFileList(items);
+	return found;
 }
 
 void FS_WorkshopRestart(void) {

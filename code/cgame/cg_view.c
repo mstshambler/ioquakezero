@@ -199,7 +199,9 @@ static void CG_OffsetThirdPersonView(void) {
         return;
     }
 
-    CG_StepOffset();
+    if (cg_smoothStep.integer) {
+        CG_StepOffset();
+    }
 
     if (cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
         return;
@@ -383,7 +385,9 @@ static void CG_OffsetFirstPersonView(void) {
         cg.refdef.vieworg[2] += cg.landChange * f;
     }
 
-    CG_StepOffset();
+    if (cg_smoothStep.integer) {
+        CG_StepOffset();
+    }
 
 #if 0
 	{
@@ -1094,6 +1098,7 @@ static void CG_TeamConfig(void) {
 static void CG_AutoAction(void) {
     qboolean live;
     qtime_t now;
+    char map[MAX_QPATH];
 
     if (cg.demoPlayback || !cg.snap || !ch_autoStats.integer) {
         return;
@@ -1113,13 +1118,14 @@ static void CG_AutoAction(void) {
     }
     cg.autoActionEnded = qtrue;
     trap_RealTime(&now);
-    trap_SendConsoleCommand(va("condump stats/%s-%04i%02i%02i-%02i%02i%02i.txt\n", "match",
+    CG_SafeFileName(cgs.mapname, map, sizeof(map), qtrue);
+    trap_SendConsoleCommand(va("condump stats/%s-%04i%02i%02i-%02i%02i%02i.txt\n", map[0] ? map : "match",
                                now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour,
                                now.tm_min, now.tm_sec));
 }
 
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback) {
-    if (demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000)) {
+    if (demoPlayback && (serverTime < cg.time || serverTime - cg.time >= 1000)) {
         cg.seekSettling = qtrue;
         cg.joinMenuCloseTime = serverTime;
     }
@@ -1145,6 +1151,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
     CG_ProcessSnapshots();
     CG_FlushDamageReport();
+    CG_SpawnPeekFrame();
 
     if (!cg.snap || (cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE)) {
         CG_DrawInformation();
@@ -1197,6 +1204,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
         CG_AddMarks();
         CG_AddParticles();
         CG_AddLocalEntities();
+        CG_SpawnPeekAddEntities();
     }
     CG_AddViewWeapon(&cg.predictedPlayerState);
 
