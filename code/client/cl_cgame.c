@@ -702,6 +702,12 @@ static intptr_t CL_CgameSystemCallsInner(intptr_t* args) {
         case CG_GETGAMESTATE:
             CL_GetGameState(VMA(1));
             return 0;
+        case CG_GET_FOLLOW_TARGET:
+            Com_Memcpy(VMA(1), &clc.followTarget, sizeof(clc.followTarget));
+            return 0;
+        case CG_SET_FOLLOW_TARGET:
+            Com_Memcpy(&clc.followTarget, VMA(1), sizeof(clc.followTarget));
+            return 0;
         case CG_GETCURRENTSNAPSHOTNUMBER:
             CL_GetCurrentSnapshotNumber(VMA(1), VMA(2));
             return 0;
@@ -866,7 +872,8 @@ void CL_InitCGame(void) {
 
     VM_Call(cgvm, CG_REGISTER_CVARS);
 
-    VM_Call(cgvm, CG_INIT, clc.serverMessageSequence, clc.lastExecutedServerCommand, clc.clientNum);
+    VM_Call(cgvm, CG_INIT, clc.serverMessageSequence, clc.lastExecutedServerCommand, clc.clientNum,
+            clc.wasSpectating);
 
     if (!clc.demoplaying && !cl_connectedToCheatServer)
         Cvar_SetCheatState();
@@ -900,7 +907,8 @@ qboolean CL_GameCommand(void) {
 }
 
 void CL_CGameRendering(stereoFrame_t stereo) {
-    VM_Call(cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying, (int)(cl.serverTimeFraction * 1000.0f));
+    clc.wasSpectating = VM_Call(cgvm, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying,
+                               (int)(cl.serverTimeFraction * 1000.0f));
     VM_Debug(0);
 }
 
@@ -1111,7 +1119,29 @@ void CL_FirstSnapshot(void) {
     }
 }
 
+#define DEMO_SEEK_FRAME_MSEC 40
+
+static qboolean CL_ReadDemoToTime(void) {
+    while (cl.serverTime >= cl.snap.serverTime) {
+        int before = cl.snap.serverTime;
+
+        CL_ReadDemoMessage();
+        if (clc.state != CA_ACTIVE) {
+            return qfalse;
+        }
+        if (cl.snap.serverTime < before - 1000) {
+            cl.serverTimeDelta += cl.snap.serverTime - cl.serverTime;
+            cl.serverTime = cl.oldServerTime = cl.snap.serverTime;
+            break;
+        }
+    }
+    return qtrue;
+}
+
 void CL_SetCGameTime(void) {
+    int seekStart;
+    qboolean seeking;
+
     if (clc.state != CA_ACTIVE) {
         if (clc.state != CA_PRIMED) {
             return;
@@ -1261,19 +1291,14 @@ void CL_SetCGameTime(void) {
         cl.serverTime = clc.timeDemoBaseTime + clc.timeDemoFrames * 50;
     }
 
-    CL_DemoSeekApply();
-
-    while (cl.serverTime >= cl.snap.serverTime) {
-        int before = cl.snap.serverTime;
-
-        CL_ReadDemoMessage();
-        if (clc.state != CA_ACTIVE) {
+    seekStart = Sys_Milliseconds();
+    do {
+        seeking = CL_DemoSeekApply();
+        if (!CL_ReadDemoToTime()) {
             return;
         }
-        if (cl.snap.serverTime < before - 1000) {
-            cl.serverTimeDelta += cl.snap.serverTime - cl.serverTime;
-            cl.serverTime = cl.oldServerTime = cl.snap.serverTime;
-            break;
+        if (seeking) {
+            VM_Call(cgvm, CG_DEMO_SKIP, cl.serverTime);
         }
-    }
+    } while (seeking && Sys_Milliseconds() - seekStart < DEMO_SEEK_FRAME_MSEC);
 }

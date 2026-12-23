@@ -912,6 +912,9 @@ void ClientUserinfoChanged(int clientNum) {
     if (client->pers.maxHealth < 1 || client->pers.maxHealth > g_startingHealth.integer) {
         client->pers.maxHealth = g_startingHealth.integer;
     }
+    if (client->pers.maxHealth < 1) {
+        client->pers.maxHealth = 1;
+    }
 
     client->ps.stats[STAT_MAX_HEALTH] = client->pers.maxHealth;
 
@@ -1125,6 +1128,8 @@ void ClientBegin(int clientNum) {
     memset(&client->ps, 0, sizeof(client->ps));
     client->ps.eFlags = flags;
 
+    client->pers.complaintClient = -1;
+    client->pers.complaintEndTime = -1;
     client->lastkilled_client = -1;
     client->lastClientKilled = -1;
     client->lasthurt_client[0] = -1;

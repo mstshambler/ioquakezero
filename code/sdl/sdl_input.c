@@ -75,6 +75,12 @@ static void IN_WinKeyStop(void);
 
 #define CTRL(a) ((a) - 'a' + 1)
 
+#ifdef __APPLE__
+static qboolean IN_CommandPaste(const SDL_KeyboardEvent* key) {
+    return (key->key == 'v' && (key->mod & SDL_KMOD_GUI) && !(key->mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT))) ? qtrue : qfalse;
+}
+#endif
+
 static int IN_PositionKey(SDL_Scancode scancode) {
     if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z) {
         return 'a' + scancode - SDL_SCANCODE_A;
@@ -973,6 +979,10 @@ static void IN_ProcessEvents(void) {
                     Com_QueueEvent(in_eventTime, SE_CHAR, CTRL('h'), 0, 0, NULL);
                 else if (keys[K_CTRL].down && e.key.key >= 'a' && e.key.key <= 'z')
                     Com_QueueEvent(in_eventTime, SE_CHAR, CTRL((int)e.key.key), 0, 0, NULL);
+#ifdef __APPLE__
+                else if (IN_CommandPaste(&e.key))
+                    Com_QueueEvent(in_eventTime, SE_CHAR, CTRL('v'), 0, 0, NULL);
+#endif
 
                 lastKeyDown = key;
                 break;
@@ -1211,12 +1221,27 @@ static void IN_SyncFocus(void) {
     }
 }
 
+static void IN_SyncTextInput(void) {
+    bool wanted = (Key_GetCatcher() & (KEYCATCH_CONSOLE | KEYCATCH_UI | KEYCATCH_MESSAGE)) ||
+                  clc.state == CA_DISCONNECTED || CL_IntroActive() || CL_DemoWindowOpen();
+
+    if (!SDL_window || wanted == SDL_TextInputActive(SDL_window)) {
+        return;
+    }
+    if (wanted) {
+        SDL_StartTextInput(SDL_window);
+    } else {
+        SDL_StopTextInput(SDL_window);
+    }
+}
+
 void IN_Frame(void) {
     static qboolean menuPointerSeen;
     qboolean loading;
 
     IN_JoyMove();
     IN_SyncFocus();
+    IN_SyncTextInput();
 
 #ifdef _WIN32
     IN_WinKeyFrame();
@@ -1561,12 +1586,13 @@ void IN_Init(void* windowData) {
 
     in_joystick = Cvar_Get("in_joystick", "0", CVAR_ARCHIVE | CVAR_LATCH);
     in_joystickThreshold = Cvar_Get("joy_threshold", "0.15", CVAR_ARCHIVE);
+    Cvar_CheckRange(in_joystickThreshold, 0.0f, 0.95f, qfalse);
 
 #if defined(PROTOCOL_HANDLER) && defined(__APPLE__)
     SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
 #endif
 
-    SDL_StartTextInput(SDL_window);
+    IN_SyncTextInput();
 
     SDL_AddEventWatch(IN_FocusWatch, NULL);
 #ifdef _WIN32

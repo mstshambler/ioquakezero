@@ -41,6 +41,11 @@ typedef struct {
     int serverCommandSequence;
 } snapshot_t;
 
+typedef struct {
+    uint64_t steamId;
+    char name[MAX_QPATH];
+} followTarget_t;
+
 enum {
     CGAME_EVENT_NONE,
     CGAME_EVENT_TEAMMENU,
@@ -184,7 +189,9 @@ typedef enum {
     CG_MATCH_ALERT,
     CG_R_PREFETCHSKIN,
     CG_STREAMER_PUBLISH,
-    CG_CVAR_GENERATION
+    CG_CVAR_GENERATION,
+    CG_GET_FOLLOW_TARGET,
+    CG_SET_FOLLOW_TARGET
 } cgameImport_t;
 
 typedef enum {
@@ -226,6 +233,10 @@ typedef enum {
 
     CG_PREFETCH_CLIENT,
 
-    CG_STREAMER_STATE
+    CG_STREAMER_STATE,
+
+    CG_HUDEDIT_ACTIVE,
+
+    CG_DEMO_SKIP
 } cgameExport_t;
 

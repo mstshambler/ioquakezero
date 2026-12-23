@@ -130,6 +130,8 @@ typedef struct {
     connstate_t state;
 
     int clientNum;
+    qboolean wasSpectating;
+    followTarget_t followTarget;
     int lastPacketSentTime;
     int lastPacketTime;
 
@@ -286,7 +288,7 @@ extern cvar_t* cl_showTimeDelta;
 extern cvar_t* cl_smoothClock;
 extern cvar_t* cl_freezeDemo;
 
-void CL_DemoSeekApply(void);
+qboolean CL_DemoSeekApply(void);
 void CL_DemoGamestate(void);
 void CL_DemoSnapshotRead(void);
 int CL_DemoSuspend(void);
@@ -340,6 +342,7 @@ extern cvar_t* cl_inGameVideo;
 extern cvar_t* cl_lanForcePackets;
 extern cvar_t* cl_autoRecordDemo;
 extern cvar_t* cl_gametypeConfig;
+extern cvar_t* cl_mapConfig;
 extern cvar_t* cl_matchAlerts;
 
 void CL_Init(void);
@@ -402,6 +405,7 @@ typedef struct {
 void CL_InitInput(void);
 void CL_ShutdownInput(void);
 void CL_SendCmd(void);
+void CL_ResetMouseFilter(void);
 qboolean CL_GetPendingCmd(usercmd_t* ucmd);
 
 #define CL_CMD_MSEC 4
@@ -486,6 +490,8 @@ void Con_Top(void);
 void Con_Bottom(void);
 void Con_Close(void);
 int Con_GetStyle(void);
+qboolean Con_CompleteSuggestion(qboolean reverse, qboolean tab);
+qboolean Con_DismissSuggestions(void);
 qboolean Con_HandleMarkMode(qboolean ctrlDown, qboolean shiftDown, int key);
 qboolean Con_IsInMarkMode(void);
 qboolean Con_SwallowCharEvent(int ch);

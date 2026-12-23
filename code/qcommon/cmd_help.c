@@ -230,8 +230,8 @@ static const cmdHelp_t cmdHelp[] = {
     {"minimize", "minimises the window"},
 
     {"gfxinfo", "prints the video driver, the context and what it supports"},
-    {"queue", "shows the wait for a slot on a full server\n"
-              "usage: queue [go|cancel]; go joins when a slot is free, cancel stops waiting"},
+    {"slot", "shows the wait for a slot on a full server\n"
+              "usage: slot [go|cancel]; go joins when a slot is free, cancel stops waiting"},
     {"monitorlist", "lists the monitors with their number for r_monitor, name, resolution and refresh rate"},
     {"gfxmeminfo", "prints what the driver says about video memory"},
     {"modelist", "prints the video modes r_mode can name"},
@@ -277,6 +277,7 @@ static const cmdHelp_t cmdHelp[] = {
     {"web_changeHash", "moves the embedded browser to another page\n"
                        "usage: web_changeHash <path>, and only while in a match"},
     {"web_hideBrowser", "closes the embedded browser"},
+    {"web_showBrowser", "opens the server browser"},
 
     {"+scores", HELD("the scoreboard up")},
     {"-scores", RELEASE("+scores")},

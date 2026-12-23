@@ -2294,6 +2294,22 @@ static float CG_CrosshairDynamicGap(void) {
 	return gap;
 }
 
+static float CG_CrosshairDistanceScale(void) {
+	trace_t trace;
+	vec3_t end;
+	float distance;
+
+	if (!cg_crosshairAutoScale.integer) {
+		return 1.0f;
+	}
+
+	VectorMA(cg.refdef.vieworg, 131072, cg.refdef.viewaxis[0], end);
+	CG_Trace(&trace, cg.refdef.vieworg, vec3_origin, vec3_origin, end,
+			 cg.snap->ps.clientNum, CONTENTS_SOLID);
+	distance = Distance(cg.snap->ps.origin, trace.endpos);
+	return 1.0f - 0.4f * Com_Clamp(0.0f, 1.0f, (distance - 200.0f) / 2000.0f);
+}
+
 static void CG_DrawCustomCrosshair(void) {
 	float v[CHV_COUNT];
 	float alpha[CH_NUM_PASSES];
@@ -2343,7 +2359,7 @@ static void CG_DrawCustomCrosshair(void) {
 	cy = cg.refdef.y + cg.refdef.height * 0.5f + cg_crosshairY.integer * offsetScale;
 	cx = (float)floor(cx) + 0.5f;
 	cy = (float)floor(cy) + 0.5f;
-	CH_BuildPixels(&style, unitScale, cx, cy, &cg_crosshairGeometry);
+	CH_BuildPixels(&style, unitScale * CG_CrosshairDistanceScale(), cx, cy, &cg_crosshairGeometry);
 
 	alpha[CH_PASS_OUTLINE] = style.outlineAlpha;
 	alpha[CH_PASS_INNER] = style.alpha;
@@ -2423,6 +2439,7 @@ static void CG_DrawCrosshair(void) {
 	scale = cgs.glconfig.vidWidth / 640.0f;
 	x = cg_crosshairX.integer * scale;
 	y = cg_crosshairY.integer * scale;
+	scale *= CG_CrosshairDistanceScale();
 	w *= scale;
 	h *= scale;
 
@@ -2478,7 +2495,7 @@ static void CG_DrawCrosshair3D(void) {
 		return;
 	}
 
-	w = xhCur.size;
+	w = xhCur.size * CG_CrosshairDistanceScale();
 
 	f = cg.time - cg.itemPickupBlendTime;
 	if (f > 0 && f < ITEM_BLOB_TIME) {
@@ -3036,6 +3053,16 @@ static void CG_DrawTeamVote(void) {
 	CG_Text_Paint(4, 324, 0.22f, colorYellow, s, 0, 0, ITEM_TEXTSTYLE_SHADOWED);
 }
 
+static void CG_SetFreezeTeamHeaders(menuDef_t *menu) {
+	itemDef_t *red = Menu_FindItemByName(menu, "scores_redteam_name");
+	itemDef_t *blue = Menu_FindItemByName(menu, "scores_blueteam_name");
+
+	if (red && red->window.ownerDraw == CG_RED_NAME)
+		red->window.ownerDraw = CG_FT_RED_HEADER;
+	if (blue && blue->window.ownerDraw == CG_BLUE_NAME)
+		blue->window.ownerDraw = CG_FT_BLUE_HEADER;
+}
+
 void CG_SetEndScoreboardMenu(void) {
 	switch (cgs.gametype) {
 	case GT_FFA:        menuScoreboard = Menus_FindByName("score_menu_ffa");         menuEndScoreboard = Menus_FindByName("endscore_menu_ffa"); break;
@@ -3047,7 +3074,12 @@ void CG_SetEndScoreboardMenu(void) {
 	case GT_CTF:        menuScoreboard = Menus_FindByName("teamscore_menu_ctf");     menuEndScoreboard = Menus_FindByName("endteamscore_menu_ctf"); break;
 	case GT_1FCTF:      menuScoreboard = Menus_FindByName("teamscore_menu_1fctf");   menuEndScoreboard = Menus_FindByName("endteamscore_menu_1fctf"); break;
 	case GT_HARVESTER:  menuScoreboard = Menus_FindByName("teamscore_menu_har");     menuEndScoreboard = Menus_FindByName("endteamscore_menu_har"); break;
-	case GT_FREEZE:     menuScoreboard = Menus_FindByName("teamscore_menu_ft");      menuEndScoreboard = Menus_FindByName("endteamscore_menu_ft"); break;
+	case GT_FREEZE:
+		menuScoreboard = Menus_FindByName("teamscore_menu_ft");
+		menuEndScoreboard = Menus_FindByName("endteamscore_menu_ft");
+		CG_SetFreezeTeamHeaders(menuScoreboard);
+		CG_SetFreezeTeamHeaders(menuEndScoreboard);
+		break;
 	case GT_DOMINATION: menuScoreboard = Menus_FindByName("teamscore_menu_dom");     menuEndScoreboard = Menus_FindByName("endteamscore_menu_dom"); break;
 	case GT_AD:         menuScoreboard = Menus_FindByName("teamscore_menu_ad");      menuEndScoreboard = Menus_FindByName("endteamscore_menu_ad"); break;
 	default:            menuScoreboard = Menus_FindByName("teamscore_menu");         menuEndScoreboard = Menus_FindByName("endteamscore_menu"); break;
@@ -3152,7 +3184,7 @@ static qboolean CG_DrawScoreboard(void) {
 		for (i = 2; i < (int)ARRAY_LEN(cg_endScoreboards); i++) {
 			Menus_CloseByName(cg_endScoreboards[i]);
 		}
-		if (!cg.showJoinMenu) {
+		if (!cg.showJoinMenu && !CG_HudEdit_Active()) {
 			trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_CGAME);
 		}
 	}
@@ -4511,12 +4543,6 @@ void CG_DrawActive(stereoFrame_t stereoView) {
 		(cg.snap->ps.pm_flags & PMF_HOOKED)) {
 		CG_DrawTourneyScoreboard();
 		return;
-	}
-
-	if (((cg.predictedPlayerState.pm_type == PM_DEAD ||
-	      cg.predictedPlayerState.pm_type == PM_FREEZE) && cg_zoomOutOnDeath.integer) ||
-	    cg.predictedPlayerState.pm_type == PM_INTERMISSION) {
-		cg.zoomed = qfalse;
 	}
 
 	CG_TileClear();

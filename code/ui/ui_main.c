@@ -5126,6 +5126,7 @@ void _UI_SetActiveMenu(uiMenuCommand_t menu) {
                     UI_Home_ShowError(buf);
                 }
                 return;
+            case UIMENU_SETTINGS_HUD:
             case UIMENU_MAIN_OPTIONS: {
                 uiClientState_t cs;
                 qboolean inMatch;
@@ -5144,12 +5145,20 @@ void _UI_SetActiveMenu(uiMenuCommand_t menu) {
                     UI_ParseMenu("ui/qz/settings_ingame.menu");
                 }
                 Menus_ActivateByName(inMatch ? "settings_ingame" : "settings");
+                if (menu == UIMENU_SETTINGS_HUD) {
+                    UI_Settings_OpenHud();
+                }
                 return;
             }
             case UIMENU_HOME:
                 trap_Key_SetCatcher(KEYCATCH_UI);
                 Menus_CloseAll();
                 Menus_ActivateByName("main");
+                return;
+            case UIMENU_BROWSER:
+                trap_Key_SetCatcher(KEYCATCH_UI);
+                Menus_CloseAll();
+                Menus_ActivateByName("browser");
                 return;
             case UIMENU_TEAM:
                 trap_Key_SetCatcher(KEYCATCH_UI);
@@ -5886,6 +5895,7 @@ static void UI_RegisterCrosshairCvars(void) {
         {"cg_healthColorLevels", "0"},
         {"cg_healthLow", "80"},
         {"cg_healthMid", "200"},
+        {"cg_crosshairAutoScale", "0"},
         {"cg_crosshairPulse", "1"},
         {"cg_crosshairHitStyle", "1"},
         {"cg_crosshairHitColor", "1"},
@@ -5920,6 +5930,9 @@ static void UI_RegisterCrosshairCvars(void) {
         {"cg_crosshairVerticalLength", "6"},
         {"cg_crosshairOuterVertical", "0"},
         {"cg_crosshairOuterVerticalLength", "3"},
+        {"cg_teamOutline", "0"},
+        {"cg_teamOutlineColor", "0x3090FFFF"},
+        {"cg_teamOutlineEdge", "0"},
         {"cg_enemyOutlineEdge", "0"},
         {"cg_brightWeaponsOutline", "0"},
         {"cg_brightWeaponsOutlineColor", "0xFFFFFFFF"},
