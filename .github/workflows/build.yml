@@ -747,6 +747,7 @@ jobs:
         name: ${{ steps.version.outputs.version }} (experimental)
         files: artifacts/*
         prerelease: true
+        draft: true
 
   release:
     name: Create Release
@@ -815,12 +816,4 @@ jobs:
         name: ${{ steps.version.outputs.version }}
         files: artifacts/*
         generate_release_notes: true
-
-  mirror:
-    name: Mirror the release data
-    needs: [prerelease, release]
-    if: always() && (needs.prerelease.result == 'success' || needs.release.result == 'success')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/mirror.yml
-    secrets: inherit
+        draft: true

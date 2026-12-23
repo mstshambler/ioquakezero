@@ -1960,11 +1960,49 @@ static void CG_DrawFollowPlayerName(rectDef_t *rect, int ownerDraw, int align, f
     CG_OwnerDrawText(x, rect->y, scale, nameColor, text, 0, 0, textStyle);
 }
 
+static void CG_DrawFreezeTotal(float x, float y, const char *label, vec4_t tint, int total, int style) {
+    const float labelScale = 0.14f;
+    vec4_t valueColor = { 217 / 255.0f, 217 / 255.0f, 217 / 255.0f, tint[3] };
+    const char *value = va("%d", total);
+    float labelX = x - CG_DrawTextWidth(label, labelScale, 0, 0) * 0.5f;
+
+    CG_DrawText(labelX, y - 3, 0, labelScale, tint, label, 0, 0, style);
+    CG_DrawText(labelX, y + 5, 0, 0.17f, valueColor, value, 0, 0, style);
+}
+
+static void CG_DrawFreezeHeader(int team, const rectDef_t *rect, const char *name,
+                                float scale, vec4_t color, int style) {
+    vec4_t gold = { 207 / 255.0f, 166 / 255.0f, 64 / 255.0f, color[3] };
+    vec4_t ice = { 128 / 255.0f, 173 / 255.0f, 196 / 255.0f, color[3] };
+    int i, scores = 0, thaws = 0;
+    float width, nameX, scoresX;
+
+    for (i = 0; i < cg.numScores; i++) {
+        const score_t *player = &cg.scores[i];
+        if (player->team != team)
+            continue;
+        if (player->score != -999 && player->score != -9999)
+            scores += player->score;
+        thaws += player->thaws;
+    }
+
+    width = CG_DrawTextWidth(name, scale, 0, 0);
+    if (width > 82) {
+        scale *= 82.0f / width;
+        width = CG_DrawTextWidth(name, scale, 0, 0);
+    }
+    nameX = team == TEAM_RED ? rect->x - 189 : rect->x + 189 - width;
+    scoresX = team == TEAM_RED ? rect->x - 79 : rect->x + 25;
+    CG_DrawText(nameX, rect->y, 0, scale, color, name, 0, 0, style);
+    CG_DrawFreezeTotal(scoresX, rect->y, "SCORES", gold, scores, style);
+    CG_DrawFreezeTotal(scoresX + 54, rect->y, "THAWS", ice, thaws, style);
+}
+
 static void CG_DrawTeamName(int ownerDraw, rectDef_t* rect, float scale, vec4_t color, int textStyle, int align) {
     char name[40];
     float x;
 
-    if (ownerDraw == CG_RED_NAME) {
+    if (ownerDraw == CG_RED_NAME || ownerDraw == CG_FT_RED_HEADER) {
         Q_strncpyz(name, cg_redTeamName.string, sizeof(name));
         if (!name[0]) {
             Q_strncpyz(name, "Red Team", sizeof(name));
@@ -1974,6 +2012,12 @@ static void CG_DrawTeamName(int ownerDraw, rectDef_t* rect, float scale, vec4_t 
         if (!name[0]) {
             Q_strncpyz(name, "Blue Team", sizeof(name));
         }
+    }
+
+    if (cg_freezeTotals.integer && cgs.gametype == GT_FREEZE && (ownerDraw == CG_FT_RED_HEADER || ownerDraw == CG_FT_BLUE_HEADER)) {
+        CG_DrawFreezeHeader(ownerDraw == CG_FT_RED_HEADER ? TEAM_RED : TEAM_BLUE,
+                            rect, name, scale, color, textStyle);
+        return;
     }
 
     x = rect->x;
@@ -2626,7 +2670,7 @@ static void CG_DrawDuelHealthArmorBar(rectDef_t *rect, int ownerDraw) {
     }
 
     if (cg_specDuelHealthArmor.integer == 3) {
-        CG_DrawDuelSegmentedBar(rect->x, rect->y + 2, width, 8, hf, recentHit ? df : 0.0f, !second, healthColor,
+        CG_DrawDuelSegmentedBar(rect->x, rect->y + 1, width, 8, hf, recentHit ? df : 0.0f, !second, healthColor,
                                 cg_specDuelHealthColor.integer ? trailRedHalf : trailRed);
     } else {
         CG_FillRect(rect->x + (second ? 0.0f : width - barW), rect->y + 2, barW, 8, healthColor);
@@ -2643,7 +2687,7 @@ static void CG_DrawDuelHealthArmorBar(rectDef_t *rect, int ownerDraw) {
             af = 0.0f;
         }
         if (cg_specDuelHealthArmor.integer == 3) {
-            CG_DrawDuelSegmentedBar(rect->x, rect->y + 10, width, 2, (float)(af * handicapFrac), 0.0f, !second, armorCyan, armorCyan);
+            CG_DrawDuelSegmentedBar(rect->x, rect->y + 10, width, 3, (float)(af * handicapFrac), 0.0f, !second, armorCyan, armorCyan);
         } else {
             armorW = (float)(af * handicapFrac) * width;
             CG_FillRect(rect->x + (second ? 0.0f : width - armorW), rect->y + 10, armorW, 2, armorCyan);
@@ -3057,6 +3101,7 @@ static const float *CG_ObitTeamColor(int team) {
 #define OBIT_ICON_SCALE 1.3f
 #define OBIT_ICON_GAP 0.7f
 #define OBIT_BAND_ALPHA 0.45f
+#define OBIT_BORDER_ALPHA 0.75f
 
 static void CG_DrawPlayerObit(rectDef_t *rect, float scale) {
     static vec4_t obitColor;
@@ -3133,10 +3178,15 @@ static void CG_DrawPlayerObit(rectDef_t *rect, float scale) {
 
         {
             vec4_t band = {0.0f, 0.0f, 0.0f, 0.0f};
-            float rowW = attackerW + gapX + iconSize + gapX + victimW;
+            float bandW = attackerW + gapX + iconSize + gapX + victimW + 2.0f * padX;
 
             band[3] = obitColor[3] * OBIT_BAND_ALPHA;
-            CG_FillRect(left - padX, bandTop, rowW + 2.0f * padX, bandH, band);
+            CG_FillRect(left - padX, bandTop, bandW, bandH, band);
+            if (cg_obituaryHighlight.integer && cg.obituaries[i].localEvent) {
+                vec4_t border = {1.0f, 0.0f, 0.0f, 1.0f};
+                border[3] = obitColor[3] * OBIT_BORDER_ALPHA;
+                CG_DrawRect(left - padX, bandTop, bandW, bandH, 1.0f, border);
+            }
         }
 
         if (cg.obituaries[i].hasAttacker == 1) {
@@ -3156,6 +3206,20 @@ static void CG_DrawPlayerObit(rectDef_t *rect, float scale) {
 
                 CG_AdjustFrom640(&x, &iconH, &w, &h);
                 trap_R_DrawStretchPic(x, iconH, w, h, 0, 0, 1, 1, cg.obituaries[i].weaponIcon);
+                if (cg_obituaryDirectHit.integer && cg.obituaries[i].directHit && cgs.media.obituaryDirectHit) {
+                    static const int offsets[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+                    vec4_t outline = {0, 0, 0, 0};
+                    int j;
+
+                    outline[3] = obitColor[3];
+                    trap_R_SetColor(outline);
+                    for (j = 0; j < 4; j++) {
+                        trap_R_DrawStretchPic(x + offsets[j][0], iconH + offsets[j][1], w, h,
+                                              0, 0, 1, 1, cgs.media.obituaryDirectHit);
+                    }
+                    trap_R_SetColor(obitColor);
+                    trap_R_DrawStretchPic(x, iconH, w, h, 0, 0, 1, 1, cgs.media.obituaryDirectHit);
+                }
             }
             trap_R_SetColor(NULL);
         }
@@ -4326,6 +4390,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
             break;
         case CG_RED_NAME:
         case CG_BLUE_NAME:
+        case CG_FT_RED_HEADER:
+        case CG_FT_BLUE_HEADER:
             CG_DrawTeamName(ownerDraw, &rect, scale, color, textStyle, align);
             break;
         case CG_RED_OWNED_FLAGS:
@@ -4474,16 +4540,20 @@ void CG_ShowTeamMenu(void) {
     Menus_OpenByName("teamMenu");
 }
 
-void CG_EventHandling(int type) {
+int CG_EventHandling(int type) {
+    if (type == CGAME_EVENT_ESCAPE && CG_HudEdit_Active()) {
+        CG_HudEdit_Escape();
+        return 1;
+    }
     cgs.eventHandling = type;
     if (type == CGAME_EVENT_NONE) {
         CG_HideTeamMenu();
     } else if (type == CGAME_EVENT_RESOLUTION) {
         CG_ReadResolution();
     } else if (type == CGAME_EVENT_ESCAPE) {
-        CG_HudEdit_Escape();
         CG_HideJoinMenu();
     }
+    return 0;
 }
 
 void CG_KeyEvent(int key, qboolean down) {

@@ -60,6 +60,7 @@ cvar_t* cl_timedemo;
 cvar_t* cl_timedemoLog;
 cvar_t* cl_autoRecordDemo;
 cvar_t* cl_gametypeConfig;
+cvar_t* cl_mapConfig;
 cvar_t* cl_matchAlerts;
 cvar_t* cl_videoFrameRate;
 cvar_t* cl_videoCrf;
@@ -1287,11 +1288,12 @@ static void CL_DemoSeek(int pos) {
 	}
 }
 
-void CL_DemoSeekApply(void) {
+qboolean CL_DemoSeekApply(void) {
 	int target, ahead;
+	qboolean more = qfalse;
 
 	if (!clc.demoplaying || clc.state != CA_ACTIVE || cl_timedemo->integer) {
-		return;
+		return qfalse;
 	}
 	if (demoSeekTarget < 0 && demoPauses && !cl_freezeDemo->integer
 		&& Cvar_VariableIntegerValue("cg_demoSkipPauses")) {
@@ -1325,9 +1327,11 @@ void CL_DemoSeekApply(void) {
 			cl.serverTimeDelta += ahead;
 			cl.serverTime += ahead;
 			cl.oldServerTime = cl.serverTime;
+			more = !last;
 		}
 	}
 	Cvar_Set("cl_demoPos", va("%d", CL_DemoPos()));
+	return more;
 }
 
 static float CL_SeekSeconds(float fallback) {
@@ -1593,6 +1597,7 @@ void CL_MapLoading(void) {
 void CL_ClearState(void) {
 
     Com_Memset(&cl, 0, sizeof(cl));
+    CL_ResetMouseFilter();
 }
 
 static void CL_OldGame(void) {
@@ -3141,7 +3146,7 @@ static void CL_Queue_f(void) {
         Com_Printf("You aren't waiting for a slot. When a server is full, pick \"Wait in the menu\".\n");
         return;
     }
-    Com_Printf("Waiting for a slot on %s (%i/%i) for %i:%02i. /queue go joins when a slot is free, /queue cancel stops.\n",
+    Com_Printf("Waiting for a slot on %s (%i/%i) for %i:%02i. /slot go joins when a slot is free, /slot cancel stops.\n",
                clQueue.name, clQueue.players, clQueue.maxPlayers, (cls.realtime - clQueue.start) / 60000,
                ((cls.realtime - clQueue.start) / 1000) % 60);
 }
@@ -3157,15 +3162,15 @@ void CL_QueueDraw(void) {
             Com_sprintf(text, sizeof(text), "Joining %s...", clQueue.name);
         } else if (clQueue.open && clc.state == CA_ACTIVE && !com_sv_running->integer && !clc.demoplaying &&
                    CL_QueueRemoteCanLeave()) {
-            Com_sprintf(text, sizeof(text), "A slot opened on %s: joining in %i  (/queue cancel)", clQueue.name,
+            Com_sprintf(text, sizeof(text), "A slot opened on %s: joining in %i  (/slot cancel)", clQueue.name,
                         (CL_QUEUE_COUNTDOWN - (cls.realtime - clQueue.openSince) + 999) / 1000);
         } else if (clQueue.open && (clc.state == CA_ACTIVE || clc.demoplaying)) {
-            Com_sprintf(text, sizeof(text), "A slot opened on %s: type /queue go to join", clQueue.name);
+            Com_sprintf(text, sizeof(text), "A slot opened on %s: type /slot go to join", clQueue.name);
         } else if (clQueue.maxPlayers > 0) {
-            Com_sprintf(text, sizeof(text), "Waiting for a slot on %s (%i/%i)  (/queue cancel)", clQueue.name,
+            Com_sprintf(text, sizeof(text), "Waiting for a slot on %s (%i/%i)  (/slot cancel)", clQueue.name,
                         clQueue.players, clQueue.maxPlayers);
         } else {
-            Com_sprintf(text, sizeof(text), "Waiting for a slot on %s  (/queue cancel)", clQueue.name);
+            Com_sprintf(text, sizeof(text), "Waiting for a slot on %s  (/slot cancel)", clQueue.name);
         }
     } else if (cls.realtime < clQueue.noticeUntil) {
         Q_strncpyz(text, clQueue.notice, sizeof(text));
@@ -3507,7 +3512,7 @@ static void CL_LauncherJoinFrame(void) {
             char c = text[i];
 
             if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && c != '.' && c != '-' &&
-                c != '_' && c != '~') {
+                c != '_' && c != '~' && c != '(' && c != ')') {
                 return;
             }
         }
@@ -4061,6 +4066,13 @@ static void CL_Web_HideBrowser_f(void) {
     VM_Call(uivm, UI_SET_ACTIVE_MENU, UIMENU_NONE);
 }
 
+static void CL_Web_ShowBrowser_f(void) {
+    if (!uivm) {
+        return;
+    }
+    VM_Call(uivm, UI_SET_ACTIVE_MENU, UIMENU_BROWSER);
+}
+
 static void CL_OpenHudFolder_f(void) {
     char* path = FS_BuildOSPath(Cvar_VariableString("fs_homepath"), FS_GetCurrentGameDir(), "ui/");
 #ifdef _WIN32
@@ -4282,6 +4294,7 @@ void CL_Init(void) {
     cl_timedemoLog = Cvar_Get("cl_timedemoLog", "", CVAR_ARCHIVE);
     cl_autoRecordDemo = Cvar_Get("cl_autoRecordDemo", "0", CVAR_ARCHIVE);
     cl_gametypeConfig = Cvar_Get("cl_gametypeConfig", "0", CVAR_ARCHIVE);
+    cl_mapConfig = Cvar_Get("cl_mapConfig", "0", CVAR_ARCHIVE);
     cl_matchAlerts = Cvar_Get("cl_matchAlerts", "7", CVAR_ARCHIVE);
     cl_videoFrameRate = Cvar_Get("cl_videoFrameRate", "60", CVAR_ARCHIVE);
     cl_videoCrf = Cvar_Get("cl_videoCrf", "16", CVAR_ARCHIVE);
@@ -4393,7 +4406,7 @@ void CL_Init(void) {
     Cvar_Get("ioql", PRODUCT_VERSION, CVAR_USERINFO | CVAR_ROM);
     CL_CrosshairInit();
 #ifdef PRODUCT_BUILD
-    Cvar_Get("qz_build", PRODUCT_BUILD, CVAR_ROM);
+    Cvar_Get("qz_build", PRODUCT_BUILD, CVAR_ROM | CVAR_NOTABCOMPLETE);
 #endif
 
     Cvar_Get("cg_viewsize", "100", CVAR_ARCHIVE);
@@ -4433,7 +4446,7 @@ void CL_Init(void) {
     Cmd_AddCommand("connect", CL_Connect_f);
     Cmd_AddCommand("reconnect", CL_Reconnect_f);
     Cmd_AddCommand("fullredirect", CL_FullRedirect_f);
-    Cmd_AddCommand("queue", CL_Queue_f);
+    Cmd_AddCommand("slot", CL_Queue_f);
     Cmd_AddCommand("rcon", CL_Rcon_f);
     Cmd_SetCommandCompletionFunc("rcon", CL_CompleteRcon);
     Cmd_AddCommand("localservers", CL_LocalServers_f);
@@ -4449,6 +4462,7 @@ void CL_Init(void) {
     Cmd_AddCommand("model", CL_SetModel_f);
     Cmd_AddCommand("web_changeHash", CL_Web_ChangeHash_f);
     Cmd_AddCommand("web_hideBrowser", CL_Web_HideBrowser_f);
+    Cmd_AddCommand("web_showBrowser", CL_Web_ShowBrowser_f);
     Cmd_AddCommand("openhudfolder", CL_OpenHudFolder_f);
     Cmd_AddCommand("postprocess_restart", CL_PostProcessRestart_f);
 
@@ -4520,7 +4534,7 @@ void CL_Shutdown(char* finalmsg, qboolean disconnect, qboolean quit) {
     Cmd_RemoveCommand("connect");
     Cmd_RemoveCommand("reconnect");
     Cmd_RemoveCommand("fullredirect");
-    Cmd_RemoveCommand("queue");
+    Cmd_RemoveCommand("slot");
     Cmd_RemoveCommand("rcon");
     Cmd_RemoveCommand("showip");
     Cmd_RemoveCommand("fs_openedList");

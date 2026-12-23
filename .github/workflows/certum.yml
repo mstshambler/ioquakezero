@@ -1,0 +1,123 @@
+name: Windows signatures
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        type: choice
+        required: true
+        options:
+        - game
+        - launcher
+      version:
+        type: string
+        required: true
+      skip_launcher:
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: windows-signatures
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: Add the Windows signatures
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment:
+      name: production
+      deployment: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      KIND: ${{ inputs.kind }}
+      VERSION: ${{ inputs.version }}
+      SKIP_LAUNCHER: ${{ inputs.skip_launcher }}
+      SIGNER: B7695592CE9FAE02D1F390C25F779829C1014F19
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      with:
+        python-version: '3.x'
+    - name: Download the signed programs
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview-[0-9]+)?$ ]]; then
+          echo "::error::bad version"
+          exit 1
+        fi
+        case "$KIND" in
+          game) REPO="$GITHUB_REPOSITORY"; DEST="v${VERSION}" ;;
+          launcher) REPO="${GITHUB_REPOSITORY}-launcher"; DEST="launcher/v${VERSION}" ;;
+          *) echo "::error::bad kind"; exit 1 ;;
+        esac
+        echo "DEST=$DEST" >> "$GITHUB_ENV"
+        gh release download "v${VERSION}" -R "$REPO" -p "certum-${KIND}.zip" -D bundle
+    - name: Add the signatures
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        AWS_DEFAULT_REGION: auto
+        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      run: |
+        set -euo pipefail
+        if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$R2_ENDPOINT" ]; then
+          echo "::error::the R2 secrets are missing"
+          exit 1
+        fi
+        FROM="s3://ioquakelive/${DEST}"
+        if [ -n "$(aws s3 ls "$FROM/files.txt.sig" --endpoint-url "$R2_ENDPOINT" || true)" ]; then
+          echo "::error::${DEST}/files.txt is already signed"
+          exit 1
+        fi
+        aws s3 cp "$FROM/" files/ --recursive --exclude '*' --include files.txt --include '*-windows-*' --endpoint-url "$R2_ENDPOINT" --only-show-errors
+        FLAGS=()
+        if [ "$SKIP_LAUNCHER" = true ]; then
+          FLAGS+=(--skip-launcher)
+        fi
+        python code/tools/add_windows_signatures.py --kind "$KIND" --files files --bundle "bundle/certum-${KIND}.zip" \
+          --output signed --programs programs "${FLAGS[@]}"
+    - name: Check the signatures
+      shell: pwsh
+      run: |
+        $bad = 0
+        foreach ($f in Get-ChildItem programs -File) {
+          $s = Get-AuthenticodeSignature $f.FullName
+          $ok = $s.Status -eq 'Valid' -and $s.SignerCertificate.Thumbprint -eq $env:SIGNER -and $s.TimeStamperCertificate
+          Write-Host "$($f.Name): $($s.Status)"
+          if (-not $ok) { $bad++ }
+        }
+        if ($bad) {
+          Write-Host "::error::$bad programs without a valid signature"
+          exit 1
+        }
+    - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+      with:
+        subject-path: 'signed/*-windows-*'
+    - name: Replace the files
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        AWS_DEFAULT_REGION: auto
+        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      run: |
+        set -euo pipefail
+        TO="s3://ioquakelive/${DEST}"
+        aws s3 cp signed/ "$TO/" --recursive --exclude files.txt --endpoint-url "$R2_ENDPOINT" --only-show-errors
+        aws s3 cp signed/files.txt "$TO/files.txt" --content-type text/plain --endpoint-url "$R2_ENDPOINT" --only-show-errors
+        aws s3 cp "$TO/files.txt" - --endpoint-url "$R2_ENDPOINT"

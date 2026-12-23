@@ -45,6 +45,7 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
     switch (command) {
         case CG_INIT:
             CG_Init(arg0, arg1, arg2);
+            cg.resumeSpectating = arg3;
             return 0;
         case CG_REGISTER_CVARS:
             CG_RegisterCvars();
@@ -57,7 +58,8 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
         case CG_DRAW_ACTIVE_FRAME:
             cg.timeFraction = (arg3 > 0 && arg3 < 1000) ? (float)arg3 / 1000.0f : 0.0f;
             CG_DrawActiveFrame(arg0, arg1, arg2);
-            return 0;
+            return !cg.demoPlayback && cg.snap && cg.joinMenuCloseTime &&
+                   cgs.clientinfo[cg.clientNum].team == TEAM_SPECTATOR;
         case CG_CROSSHAIR_PLAYER:
             return CG_CrosshairPlayer();
         case CG_LAST_ATTACKER:
@@ -71,8 +73,7 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
             CG_MouseEvent(arg0, arg1);
             return 0;
         case CG_EVENT_HANDLING:
-            CG_EventHandling(arg0);
-            return 0;
+            return CG_EventHandling(arg0);
         case CG_LAST_CHAT_COMMAND:
             CG_LastChatCommand();
             return 0;
@@ -104,12 +105,17 @@ Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, intptr_t arg
         case CG_DEMO_REWIND:
             CG_DemoRewind(arg0, arg1);
             return 0;
+        case CG_DEMO_SKIP:
+            CG_DemoSkip(arg0);
+            return 0;
         case CG_PREFETCH_CLIENT:
             CG_PrefetchClient(arg0, (const char*)arg1);
             return 0;
         case CG_STREAMER_STATE:
             CG_StreamerState();
             return 0;
+        case CG_HUDEDIT_ACTIVE:
+            return CG_HudEdit_Active();
         default:
             CG_Error("vmMain: unknown command %i", command);
             break;
@@ -287,6 +293,7 @@ vmCvar_t cg_crosshairColor;
 vmCvar_t cg_crosshairHitColor;
 vmCvar_t cg_crosshairHitStyle;
 vmCvar_t cg_crosshairHitTime;
+vmCvar_t cg_crosshairAutoScale;
 vmCvar_t cg_crosshairPulse;
 vmCvar_t cg_crosshairStyle;
 vmCvar_t cg_crosshairShape;
@@ -344,6 +351,10 @@ vmCvar_t cg_enemyFrozenColor;
 vmCvar_t cg_enemyHeadColor;
 vmCvar_t cg_enemyLowerColor;
 vmCvar_t cg_enemyUpperColor;
+vmCvar_t cg_teamOutline;
+vmCvar_t cg_teamOutlineColor;
+vmCvar_t cg_teamOutlineEdge;
+vmCvar_t cg_freezeTotals;
 vmCvar_t cg_enemyOutline;
 vmCvar_t cg_enemyOutlineColor;
 vmCvar_t cg_enemyOutlineEdge;
@@ -377,6 +388,8 @@ vmCvar_t cg_lowAmmoWarningPercentile;
 vmCvar_t cg_lowAmmoWarningSound;
 vmCvar_t cg_muzzleFlash;
 vmCvar_t cg_obituaryRowSize;
+vmCvar_t cg_obituaryDirectHit;
+vmCvar_t cg_obituaryHighlight;
 vmCvar_t cg_playerLean;
 vmCvar_t cg_plasmaStyle;
 vmCvar_t cg_railStyle;
@@ -394,6 +407,8 @@ vmCvar_t cg_brightWeaponsOutline;
 vmCvar_t cg_brightWeaponsOutlineColor;
 vmCvar_t cg_brightWeaponsOutlineEdge;
 vmCvar_t ch_chatLines;
+vmCvar_t ch_chatScale;
+vmCvar_t ch_predictLocalProjectiles;
 vmCvar_t ch_drawLocalTime;
 vmCvar_t ch_drawSpectators;
 vmCvar_t ch_drawTargetStatus;
@@ -443,6 +458,7 @@ vmCvar_t cg_impactMarkTime;
 vmCvar_t cg_chatbeep;
 vmCvar_t cg_teamChatBeep;
 vmCvar_t cg_voteBeep;
+vmCvar_t cg_useSound;
 vmCvar_t cg_gametype;
 vmCvar_t cg_svFps;
 vmCvar_t cg_comMaxfps;
@@ -500,6 +516,8 @@ vmCvar_t cg_followKiller;
 vmCvar_t cg_followPowerup;
 vmCvar_t cg_specDuelHealthArmor;
 vmCvar_t cg_specDuelHealthColor;
+vmCvar_t cg_keepSpec;
+vmCvar_t cg_specAutoFollow;
 vmCvar_t cg_specFov;
 vmCvar_t cg_specCrosshair;
 vmCvar_t cg_specItemTimers;
@@ -758,6 +776,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_crosshairHitColor, "cg_crosshairHitColor", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "26"},
     {&cg_crosshairHitStyle, "cg_crosshairHitStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "8"},
     {&cg_crosshairHitTime, "cg_crosshairHitTime", "200.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.0", "1000.0"},
+    {&cg_crosshairAutoScale, "cg_crosshairAutoScale", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_crosshairPulse, "cg_crosshairPulse", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_crosshairStyle, "cg_crosshairStyle", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_crosshairShape, "cg_crosshairShape", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "10"},
@@ -816,6 +835,10 @@ static cvarTable_t cvarTable[] = {
     {&cg_enemyHeadColor, "cg_enemyHeadColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_enemyLowerColor, "cg_enemyLowerColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_enemyUpperColor, "cg_enemyUpperColor", "0x2a8000FF", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
+    {&cg_teamOutline, "cg_teamOutline", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "3"},
+    {&cg_teamOutlineColor, "cg_teamOutlineColor", "0x3090FFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
+    {&cg_teamOutlineEdge, "cg_teamOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_freezeTotals, "cg_freezeTotals", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&cg_enemyOutline, "cg_enemyOutline", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "3"},
     {&cg_enemyOutlineColor, "cg_enemyOutlineColor", "0xFF3030FF", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_enemyOutlineEdge, "cg_enemyOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
@@ -850,6 +873,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_lowAmmoWarningSound, "cg_lowAmmoWarningSound", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_muzzleFlash, "cg_muzzleFlash", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_obituaryRowSize, "cg_obituaryRowSize", "5", CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "5"},
+    {&cg_obituaryDirectHit, "cg_obituaryDirectHit", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_obituaryHighlight, "cg_obituaryHighlight", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&cg_playerLean, "cg_playerLean", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "1"},
     {&cg_plasmaStyle, "cg_plasmaStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "3"},
     {&cg_railStyle, "cg_railStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "2"},
@@ -867,6 +892,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_brightWeaponsOutlineColor, "cg_brightWeaponsOutlineColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_brightWeaponsOutlineEdge, "cg_brightWeaponsOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&ch_chatLines, "ch_chatLines", "3", CVAR_ARCHIVE},
+    {&ch_chatScale, "ch_chatScale", "1", CVAR_ARCHIVE | CVAR_CG_RANGE, "0.5", "2"},
+    {&ch_predictLocalProjectiles, "ch_predictLocalProjectiles", "0", CVAR_ARCHIVE | CVAR_CG_RANGE, "0", "1"},
     {&ch_drawLocalTime, "ch_drawLocalTime", "0", CVAR_ARCHIVE},
     {&ch_drawSpectators, "ch_drawSpectators", "1", CVAR_ARCHIVE | CVAR_USERINFO},
     {&cg_splitClient, "cg_splitClient", "", CVAR_USERINFO | CVAR_TEMP},
@@ -917,6 +944,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_chatbeep, "cg_chatbeep", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_teamChatBeep, "cg_teamChatBeep", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_voteBeep, "cg_voteBeep", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_useSound, "cg_useSound", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_gametype, "cg_gametype", "0", CVAR_ROM},
     {&cg_svFps, "sv_fps", "40", CVAR_ROM},
     {&cg_comMaxfps, "com_maxfps", "500", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", ""},
@@ -974,6 +1002,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_followPowerup, "cg_followPowerup", "0", CVAR_VM_CREATED, "0", "2"},
     {&cg_specDuelHealthArmor, "cg_specDuelHealthArmor", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "3"},
     {&cg_specDuelHealthColor, "cg_specDuelHealthColor", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_keepSpec, "cg_keepSpec", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_specAutoFollow, "cg_specAutoFollow", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_specFov, "cg_specFov", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_specCrosshair, "cg_specCrosshair", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_specItemTimers, "cg_specItemTimers", "7", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "15"},
@@ -1932,6 +1962,7 @@ static void CG_RegisterGraphics(void) {
     cgs.media.viewDamageShader = trap_R_RegisterShader("viewDamageBlend");
 
     cgs.media.deferShader = trap_R_RegisterShaderNoMip("gfx/2d/defer.png");
+    cgs.media.obituaryDirectHit = trap_R_RegisterShader("gfx/2d/qz_directHit");
 
     cgs.media.scoreboardName = trap_R_RegisterShaderNoMip("menu/tab/name.tga");
     cgs.media.scoreboardPing = trap_R_RegisterShaderNoMip("menu/tab/ping.tga");
@@ -2230,6 +2261,15 @@ static void CG_RegisterGraphics(void) {
     cgs.media.ringFlashModel = trap_R_RegisterModel("models/weaphits/ring02.md3");
     cgs.media.dishFlashModel = trap_R_RegisterModel("models/weaphits/boom01.md3");
     cgs.media.teleportEffectModel = trap_R_RegisterModel("models/powerups/pop.md3");
+    {
+        qtime_t now;
+
+        trap_RealTime(&now);
+        cgs.media.santaHatModel = 0;
+        if (now.tm_mon == 11 && now.tm_mday >= 20 && now.tm_mday <= 28) {
+            cgs.media.santaHatModel = trap_R_RegisterModel("models/qz/gorro/gorro.md3");
+        }
+    }
 
     cgs.media.kamikazeEffectModel = trap_R_RegisterModel("models/weaphits/kamboom2.md3");
     cgs.media.kamikazeShockWave = trap_R_RegisterModel("models/weaphits/kamwave.md3");

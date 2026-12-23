@@ -341,7 +341,9 @@ static void ST_ApplyCrosshairPreset(int index) {
 
 static void ST_Set(int i, const char* value) {
     trap_Cvar_Set(stCvars[i].cvar, value);
-    Q_strncpyz(st.values[i], value, sizeof(st.values[i]));
+    if (value != st.values[i]) {
+        Q_strncpyz(st.values[i], value, sizeof(st.values[i]));
+    }
     if (stCvars[i].cvar && !Q_stricmp(stCvars[i].cvar, "cg_crosshairpreset")) {
         ST_ApplyCrosshairPreset(atoi(value));
     }
@@ -1408,6 +1410,7 @@ static void ST_DrawTeamPreview(int slot, float x, float y, float w, float h) {
     static const char* const upper[2] = {"cg_teamUpperColor", "cg_enemyUpperColor"};
     static const char* const lower[2] = {"cg_teamLowerColor", "cg_enemyLowerColor"};
     char model[MAX_QPATH], skin[MAX_QPATH], composed[MAX_QPATH];
+    char col[32];
     playerInfo_t* pi = &st.preview[slot];
     char* slash;
     const char* hint;
@@ -1447,15 +1450,12 @@ static void ST_DrawTeamPreview(int slot, float x, float y, float w, float h) {
     pi->headColor = ST_ModelTint(head[slot]);
     pi->torsoColor = ST_ModelTint(upper[slot]);
     pi->legsColor = ST_ModelTint(lower[slot]);
-    pi->outlineLevel = 0;
+    pi->outlineLevel = (int)trap_Cvar_VariableValue(slot ? "cg_enemyOutline" : "cg_teamOutline");
+    trap_Cvar_VariableStringBuffer(slot ? "cg_enemyOutlineColor" : "cg_teamOutlineColor", col, sizeof(col));
+    pi->outlineColor = ST_ParseHexColor(col, slot ? 0xFF3030FFu : 0x3090FFFFu);
+    pi->outlineEdge = trap_Cvar_VariableValue(slot ? "cg_enemyOutlineEdge" : "cg_teamOutlineEdge") != 0.0f;
     pi->weaponBright = qfalse;
     if (slot == 1) {
-        char col[32];
-
-        pi->outlineLevel = (int)trap_Cvar_VariableValue("cg_enemyOutline");
-        trap_Cvar_VariableStringBuffer("cg_enemyOutlineColor", col, sizeof(col));
-        pi->outlineColor = ST_ParseHexColor(col, 0xFF3030FFu);
-        pi->outlineEdge = trap_Cvar_VariableValue("cg_enemyOutlineEdge") != 0.0f;
         pi->weaponBright = ((int)trap_Cvar_VariableValue("cg_drawBrightWeapons") & (4 | 8)) != 0;
         pi->weaponOutlineLevel = (int)trap_Cvar_VariableValue("cg_brightWeaponsOutline");
         trap_Cvar_VariableStringBuffer("cg_brightWeaponsOutlineColor", col, sizeof(col));
@@ -2909,6 +2909,15 @@ static qboolean ST_EditKey(int key) {
         default:
             return qfalse;
     }
+}
+
+void UI_Settings_OpenHud(void) {
+    if (!st.loaded) {
+        st.previewYaw[0] = 150;
+        st.previewYaw[1] = 210;
+        st.loaded = qtrue;
+    }
+    st.tab = ST_TAB_HUD;
 }
 
 void UI_Settings_Open(void) {

@@ -143,6 +143,8 @@ typedef struct centity_s {
 
     int trailTime;
     int leadTrTime;
+    int shotLead;
+    qboolean shotBlocked;
     int dustTrailTime;
     int miscTime;
     int pickupFrame;
@@ -454,6 +456,7 @@ typedef struct {
 
     qhandle_t headModel;
     qhandle_t headSkin;
+    int santaHat;
 
     qhandle_t modelIcon;
 
@@ -649,6 +652,11 @@ typedef struct {
     qboolean scoreBoardShowing;
 
     qboolean showJoinMenu;
+    qboolean resumeSpectating;
+    followTarget_t followTarget;
+    qboolean pendingFollow;
+    int followRetryTime;
+    int followLostUntil;
 
     int complaintClient;
     int complaintEndTime;
@@ -820,6 +828,8 @@ typedef struct {
         char        attackerName[40];
         int         attackerTeam;
         int         hasAttacker;
+        qboolean    localEvent;
+        qboolean    directHit;
         qhandle_t   weaponIcon;
     } obituaries[MAX_OBITUARIES];
 
@@ -879,6 +889,7 @@ typedef struct {
     qhandle_t charsetPropGlow;
     qhandle_t charsetPropB;
     qhandle_t whiteShader;
+    qhandle_t obituaryDirectHit;
     qhandle_t modifiedShader;
 
     qhandle_t loadingbackShader;
@@ -1044,6 +1055,7 @@ typedef struct {
     qhandle_t bloodExplosionShader;
 
     qhandle_t teleportEffectModel;
+    qhandle_t santaHatModel;
     qhandle_t teleportEffectShader;
 
     qhandle_t kamikazeEffectModel;
@@ -1558,6 +1570,7 @@ extern vmCvar_t cg_healthLow;
 extern vmCvar_t cg_healthMid;
 extern vmCvar_t cg_crosshairColor;
 extern vmCvar_t cg_crosshairBrightness;
+extern vmCvar_t cg_crosshairAutoScale;
 extern vmCvar_t cg_crosshairPulse;
 extern vmCvar_t cg_crosshairHitStyle;
 extern vmCvar_t cg_crosshairHitColor;
@@ -1761,6 +1774,8 @@ extern vmCvar_t cg_screenDamageAlpha_Team;
 extern vmCvar_t cg_screenDamage_Self;
 extern vmCvar_t cg_screenDamage_Team;
 extern vmCvar_t cg_spectating;
+extern vmCvar_t cg_keepSpec;
+extern vmCvar_t cg_specAutoFollow;
 extern vmCvar_t cg_specItemTimers;
 extern vmCvar_t cg_specItemTimersSize;
 extern vmCvar_t cg_specItemTimersX;
@@ -1799,6 +1814,8 @@ extern vmCvar_t cg_raceBeep;
 extern vmCvar_t cg_useItemMessage;
 extern vmCvar_t cg_useItemWarning;
 extern vmCvar_t cg_obituaryRowSize;
+extern vmCvar_t cg_obituaryDirectHit;
+extern vmCvar_t cg_obituaryHighlight;
 extern vmCvar_t s_announcerVolume;
 extern vmCvar_t s_killBeepVolume;
 extern vmCvar_t s_playSoundVolume;
@@ -1806,6 +1823,7 @@ extern vmCvar_t s_playSoundVolume;
 extern vmCvar_t cg_chatbeep;
 extern vmCvar_t cg_teamChatBeep;
 extern vmCvar_t cg_voteBeep;
+extern vmCvar_t cg_useSound;
 extern vmCvar_t cg_deadBodyColor;
 extern vmCvar_t cg_deadBodyDarken;
 extern vmCvar_t g_training;
@@ -1813,6 +1831,10 @@ extern vmCvar_t cg_enemyFrozenColor;
 extern vmCvar_t cg_enemyHeadColor;
 extern vmCvar_t cg_enemyLowerColor;
 extern vmCvar_t cg_enemyUpperColor;
+extern vmCvar_t cg_teamOutline;
+extern vmCvar_t cg_teamOutlineColor;
+extern vmCvar_t cg_teamOutlineEdge;
+extern vmCvar_t cg_freezeTotals;
 extern vmCvar_t cg_enemyOutline;
 extern vmCvar_t cg_enemyOutlineColor;
 extern vmCvar_t cg_enemyOutlineEdge;
@@ -1843,6 +1865,8 @@ extern vmCvar_t cg_brightWeaponsOutline;
 extern vmCvar_t cg_brightWeaponsOutlineColor;
 extern vmCvar_t cg_brightWeaponsOutlineEdge;
 extern vmCvar_t ch_chatLines;
+extern vmCvar_t ch_chatScale;
+extern vmCvar_t ch_predictLocalProjectiles;
 extern vmCvar_t ch_drawLocalTime;
 extern vmCvar_t ch_drawSpectators;
 extern vmCvar_t ch_drawTargetStatus;
@@ -1864,6 +1888,8 @@ extern vmCvar_t cg_demoName;
 extern vmCvar_t cg_rocketStyle;
 
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
+void CG_LocalShotFired(void);
+void CG_LocalShotArrived(centity_t* cent);
 extern vmCvar_t cg_smoke_SG;
 extern vmCvar_t cg_specFov;
 extern vmCvar_t cg_specCrosshair;
@@ -1925,7 +1951,7 @@ void CG_HudEdit_Set_f(void);
 void CG_HudEdit_Undo_f(void);
 void CG_KeyEvent(int key, qboolean down);
 void CG_MouseEvent(int x, int y);
-void CG_EventHandling(int type);
+int CG_EventHandling(int type);
 void CG_RankRunFrame(void);
 void CG_SetScoreSelection(void* menu);
 void CG_SetScoreboardSelection(void);
@@ -1957,6 +1983,7 @@ void CG_ResetAnnouncements(void);
 void CG_PlayFightSound(void);
 void CG_PlayCountdownSound(int count);
 
+void CG_DemoSkip(int serverTime);
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback);
 void CG_CloseMenus(void);
 void CG_HideJoinMenu(void);
@@ -2378,6 +2405,8 @@ qboolean trap_R_inPVS(const vec3_t p1, const vec3_t p2);
 void trap_GetGlconfig(glconfig_t* glconfig);
 
 void trap_GetGameState(gameState_t* gamestate);
+void trap_GetFollowTarget(followTarget_t* target);
+void trap_SetFollowTarget(const followTarget_t* target);
 
 void trap_GetCurrentSnapshotNumber(int* snapshotNumber, int* serverTime);
 

@@ -43,6 +43,8 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_zoomScaling", "zooms in and out gradually instead of at once"},
     {"cg_zoomSensitivity", "mouse sensitivity factor while zoomed"},
     {"cg_zoomOutOnDeath", "zooms back out when you die or freeze"},
+    {"cg_keepSpec", "1 skips the join menu when you continue spectating after a map change on the same server"},
+    {"cg_specAutoFollow", "1 resumes following the same player after map changes and finds another player if they leave"},
     {"cg_specFov", "0 = own FOV, 1 = followed player's FOV, 2 = own FOV with the followed player's zoom"},
     {"cg_specCrosshair", "1 shows the crosshair of the player you follow or the demo you watch, when the server shares it; 0 keeps yours"},
     {"cg_weaponAvailability", "weapons the map hands out plus the ones you carry, as bits; the accuracy panels list only these (set by the game)"},
@@ -117,6 +119,7 @@ static const cvarHelp_t cvarHelp[] = {
                              "red, yellow or white"},
     {"cg_healthLow", "red at or below this much lethal damage, with " HC("cg_healthColorLevels")},
     {"cg_healthMid", "white at or above this much lethal damage, with " HC("cg_healthColorLevels") "; yellow in between"},
+    {"cg_crosshairAutoScale", "shrink the crosshair from 100% to 60% between 200 and 2200 units from the aimed surface"},
     {"cg_crosshairPulse", "the crosshair pulses when you pick up an item"},
     {"cg_crosshairHitStyle", "what the crosshair does for " HC("cg_crosshairHitTime") " milliseconds after you hit someone\n"
                              HV("0") "Nothing\n"
@@ -240,6 +243,8 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_drawRewardsRowSize", "medals shown side by side; past that, one medal with its count"},
     {"cg_drawFragMessages", "shows \"You fragged\" messages"},
     {"cg_obituaryRowSize", "frag messages shown at once"},
+    {"cg_obituaryDirectHit", "1 marks direct rocket, grenade and BFG hits with an arrow in the kill feed"},
+    {"cg_obituaryHighlight", "1 draws a red border around your own kills and deaths in the kill feed"},
     {"cg_scorePlums", "shows score changes over players"},
     {"cg_damagePlum", "weapons whose hits show the damage as a number, by their short names\n"
                       "(g mg sg gl rl lg rg pg bfg gh cg ng pl hmg); empty for none"},
@@ -283,7 +288,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_drawSpecMessages", "shows the spectator messages"},
     {"cg_drawDemoHUD", "draws the HUD while playing demos"},
     {"cg_drawVersion", "draws the Quake Zero version, faint, in the lower right corner"},
-    {"cg_drawProfileImages", "shows players' Steam profile pictures where the HUD has them"},
+    {"cg_drawProfileImages", "shows players' Steam profile pictures where the HUD has them; 0 also leaves the chat and the console without pictures"},
     {"cg_drawCheckpointRemaining", "race: shows how many checkpoints are left once three or fewer are"},
     {"cg_drawTieredArmorAvailability", "shows the tiered armor state in the HUD"},
     {"cg_useItemMessage", "message when you use an item\n"
@@ -335,6 +340,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_chatbeep", "beeps on chat messages"},
     {"cg_teamChatBeep", "beeps on team chat messages"},
     {"cg_voteBeep", "beeps when a vote is called and when someone votes"},
+    {"cg_useSound", "play a sound when Use Item is pressed without a holdable item"},
     {"cg_teamChatsOnly", "shows only team chat"},
     {"cg_teamChatTime", "milliseconds chat lines stay on the screen"},
     {"cg_teamChatHeight", "lines of chat kept on the screen"},
@@ -426,11 +432,17 @@ static const cvarHelp_t cvarHelp[] = {
     {"s_playSoundVolume", "volume of the sounds a server plays on its own, like a plugin's; 0 turns them off"},
     {"s_ambient", "the maps' ambient sounds"},
 
+    {"cg_freezeTotals", "1 shows the total score and thaws of each team on the Freeze Tag scoreboard"},
     {"cg_forceEnemyModel", "model every enemy is drawn with; empty for their own"},
-    {"cg_forceEnemySkin", "skin every enemy is drawn with, over " HC("cg_forceEnemyModel") " or their own model\n"
-                          HV("bright") "A flat skin in your enemy colours\n"
-                          HV("sport") "The sport skin\n"
-                          "Empty leaves each of them their own."},
+    {"cg_forceEnemySkin", "Sets the skin for all enemies, with or without " HC("cg_forceEnemyModel") ".\n"
+                          HV("red") "Red team skin\n"
+                          HV("blue") "Blue team skin\n"
+                          HV("bright") "Flat skin in your chosen enemy colours\n"
+                          HV("sport") "Sport skin\n"
+                          HV("sport_red") "Red sport skin\n"
+                          HV("sport_blue") "Blue sport skin\n"
+                          HV("fb") "Single unlit colour (fullbright), as with " HC("cg_fullbright") " 1\n"
+                          "Leave empty to keep each enemy's own skin."},
     {"cg_fullbright", "1 uses the fullbright skin on enemy players"},
     {"cg_forceTeamModel", "model every teammate is drawn with; empty for their own"},
     {"cg_forceTeamSkin", "skin every teammate is drawn with, like " HC("cg_forceEnemySkin")},
@@ -439,6 +451,10 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_enemyFrozenColor", "colour of the ice effect on frozen enemies, as 0xRRGGBBAA"},
     {"cg_enemyHeadColor", "colour of the forced enemy model's head, as 0xRRGGBBAA"},
     {"cg_enemyUpperColor", "colour of the forced enemy model's torso, as 0xRRGGBBAA"},
+    {"cg_teamOutline", "outline around teammate models, only where they can be seen: 0 off, 1 thin, 2 medium, 3 thick\n"
+                        "(about 1.4, 2.2 and 3.2 screen pixels at any distance)"},
+    {"cg_teamOutlineColor", "colour of the team outline, as 0xRRGGBBAA"},
+    {"cg_teamOutlineEdge", "1 adds a dark rim one pixel outside the team outline"},
     {"cg_enemyOutline", "outline around enemy models, only where they can be seen: 0 off, 1 thin, 2 medium, 3 thick\n"
                         "(about 1.4, 2.2 and 3.2 screen pixels at any distance)"},
     {"cg_enemyOutlineColor", "colour of the enemy outline, as 0xRRGGBBAA"},
@@ -1592,10 +1608,15 @@ static const cvarHelp_t cvarHelp[] = {
                          "lines come and go, and fade out; "
                          "the chat history and the chat behind the scoreboard come and go the same way"},
     {"ch_chatLines", "lines of chat shown with " HC("ch_animateScroll")},
+    {"ch_chatScale", "size of the chat text and its history, from 0.5 to 2; 1 is the standard size"},
+    {"ch_predictLocalProjectiles", "draws your own rockets, plasma and BFG shots at once, before the server confirms them; "
+                                   "hits are still decided by the server"},
     {"cg_zoomAnimationTime", "milliseconds the zoom takes to go in or out, up to 500"},
     {"cl_gametypeConfig", "automatically executes the corresponding game mode config when loading a map, "
                           "if the file exists in baseqz: ffa.cfg, duel.cfg, race.cfg, tdm.cfg, ca.cfg, ctf.cfg, "
                           "1f.cfg, ob.cfg, har.cfg, ft.cfg, dom.cfg, ad.cfg or rr.cfg"},
+    {"cl_mapConfig", "executes mapConfig-<map>.cfg before the map loads, if the file exists in baseqz, as in "
+                     "mapConfig-campgrounds.cfg; maps without a file of their own use mapConfig-default.cfg"},
     {"cg_drawCgaz", "displays a bar below the crosshair showing the angles at which speed can be gained while "
                     "strafing. grey indicates no gain, green indicates speed gain, bright green marks the optimal "
                     "angle and yellow indicates speed gain at wider angles. follows the server's movement rules"},
