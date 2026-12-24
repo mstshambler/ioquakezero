@@ -2009,6 +2009,8 @@ static void Con_DrawSolidConsoleCNQ3(float frac, qboolean drawHelp) {
                       CONSOLE_PRODUCT_VERSION, con_colors[CC_BORDER].color, CON_CELL_WIDTH, CON_CELL_HEIGHT, CON_TEXT_LITERAL);
 
     con.vislines = lines;
+    Con_DrawInputCNQ3(&m);
+
     rows = (int)((lines - m.cellH) / m.cellH);
     y = lines - m.cellH * 3;
 
@@ -2060,7 +2062,6 @@ static void Con_DrawSolidConsoleCNQ3(float frac, qboolean drawHelp) {
         Con_DrawRowAvatar(row, y + off - m.asc, m.cellH, x0, m.adv);
     }
 
-    Con_DrawInputCNQ3(&m);
     if (drawHelp) {
         Con_DrawHelp(&m);
     }
@@ -2113,6 +2114,8 @@ static void Con_DrawSolidConsole(float frac, qboolean drawHelp) {
                       CONSOLE_PRODUCT_VERSION, NULL, CON_CELL_WIDTH, CON_CELL_HEIGHT, 0);
 
     con.vislines = lines;
+    Con_DrawInput();
+
     rows = (int)((lines - CON_CELL_WIDTH * s) / (CON_CELL_WIDTH * s));
     y = (int)(lines - CON_CELL_HEIGHT * s * 3);
 
@@ -2205,8 +2208,6 @@ static void Con_DrawSolidConsole(float frac, qboolean drawHelp) {
         Con_DrawRowAvatar(row, y - m.asc, m.cellH, CON_CELL_WIDTH * s + con.xadjust, m.adv);
         re.SetColor(g_color_table[ColorIndex(currentColor)]);
     }
-
-    Con_DrawInput();
 
     re.SetColor(NULL);
 }

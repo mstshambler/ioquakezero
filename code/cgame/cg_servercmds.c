@@ -1679,9 +1679,21 @@ static void CG_ParseDamageReport(void) {
     }
 }
 
+static void CG_CopyPlayerChat(char* text, int size) {
+    const char* p = CG_Argv(1);
+
+    while (*p >= '0' && *p <= '9') { p++; }
+    if (*p == ' ') { p++; }
+    if ((int)strlen(p) >= size) {
+        size = Q_UTF8_Start(p, size) + 1;
+    }
+    Q_strncpyz(text, p, size);
+    CG_RemoveChatEscapeChar(text);
+}
+
 static void CG_ServerCommand(void) {
     const char* cmd;
-    char text[MAX_SAY_TEXT];
+    char text[MAX_SAY_TEXT + 64];
 
     cmd = CG_Argv(0);
 
@@ -1762,13 +1774,7 @@ static void CG_ServerCommand(void) {
         if (cg_chatbeep.integer) {
             trap_S_StartLocalSound(cgs.media.talkSound, CHAN_LOCAL_SOUND);
         }
-        {
-            const char* p = CG_Argv(1);
-            while (*p >= '0' && *p <= '9') { p++; }
-            if (*p == ' ') { p++; }
-            Q_strncpyz(text, p, MAX_SAY_TEXT);
-        }
-        CG_RemoveChatEscapeChar(text);
+        CG_CopyPlayerChat(text, sizeof(text));
         CG_ChatConsoleAvatar(CG_ChatSender(CG_Argv(1)));
         CG_Printf("%s\n", text);
         CG_StreamerChat(CG_ChatSender(CG_Argv(1)), qfalse, text);
@@ -1823,13 +1829,7 @@ static void CG_ServerCommand(void) {
         if (cg_teamChatBeep.integer) {
             trap_S_StartLocalSound(cgs.media.talkSound, CHAN_LOCAL_SOUND);
         }
-        {
-            const char* p = CG_Argv(1);
-            while (*p >= '0' && *p <= '9') { p++; }
-            if (*p == ' ') { p++; }
-            Q_strncpyz(text, p, MAX_SAY_TEXT);
-        }
-        CG_RemoveChatEscapeChar(text);
+        CG_CopyPlayerChat(text, sizeof(text));
         CG_ChatConsoleAvatar(CG_ChatSender(CG_Argv(1)));
         CG_Printf("%s\n", text);
         CG_StreamerChat(CG_ChatSender(CG_Argv(1)), qtrue, text);

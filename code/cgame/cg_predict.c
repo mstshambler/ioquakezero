@@ -623,6 +623,8 @@ static void CG_CheckPredictionError(const playerState_t* base) {
     }
 }
 
+static int cg_moveCredit[CMD_BACKUP];
+
 void CG_PredictPlayerState(void) {
     int cmdNum, current;
     qboolean checked;
@@ -636,6 +638,7 @@ void CG_PredictPlayerState(void) {
     const playerState_t* base;
     int lastRun;
     int firstCmd;
+    int moveCredit = 0;
 
     cg.hyperspace = qfalse;
 
@@ -683,6 +686,7 @@ void CG_PredictPlayerState(void) {
     cg_pmove.noFootsteps = (cgs.dmflags & DF_NO_FOOTSTEPS) > 0;
     cg_pmove.retailBobCycle = !cgs.qzServer;
     cg_pmove.legacyBobCycle = cgs.qzServer && cgs.qzVersion < QZ_STEPS_VERSION;
+    cg_pmove.moveCredit = cgs.qzServer && cgs.qzVersion >= QZ_MOVECREDIT_VERSION ? &moveCredit : NULL;
 
     if (cg_autoHop.integer == 0) {
         cg.predictedPlayerState.pm_flags |= PMF_NO_AUTOHOP;
@@ -752,7 +756,9 @@ void CG_PredictPlayerState(void) {
 
         stepBase = cg.predictedPlayerState.commandTime;
         eventBase = cg.predictedPlayerState.eventSequence;
+        moveCredit = cg_moveCredit[cmdNum & CMD_MASK];
         Pmove(&cg_pmove);
+        cg_moveCredit[(cmdNum + 1) & CMD_MASK] = moveCredit;
         CG_CheckRailShot(eventBase);
 
         moved = qtrue;
@@ -807,6 +813,7 @@ void CG_PredictPlayerState(void) {
             cg_pmove.gauntletHit = qfalse;
 
             stepBase = cg.predictedPlayerState.commandTime;
+            moveCredit = cg_moveCredit[(current + 1) & CMD_MASK];
             Pmove(&cg_pmove);
             CG_CheckRailShot(eventSequence);
 

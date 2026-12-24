@@ -401,7 +401,7 @@ static void Discord_Activity(char* json, int size) {
     Q_strncpyz(discordWhere, where, sizeof(discordWhere));
 
     json[0] = '\0';
-    Q_strcat(json, size, "\"assets\":{\"large_image\":\"" DISCORD_IMAGE "\",\"large_text\":\"Quake Zero " PRODUCT_VERSION "\"}");
+    Q_strcat(json, size, "\"assets\":{\"large_image\":\"" DISCORD_IMAGE "\",\"large_text\":\"Quake Zero " PRODUCT_VERSION_SHOWN "\"}");
     Discord_Field(json, size, "details", details);
     Discord_Field(json, size, "state", state);
     if (where[0]) {

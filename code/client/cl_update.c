@@ -1663,9 +1663,9 @@ void CL_UpdateFrame(void) {
         return;
     }
     if (CL_UpdateCompare(version, PRODUCT_VERSION) <= 0) {
-        Cvar_Set("cl_updateVersion", PRODUCT_VERSION);
+        Cvar_Set("cl_updateVersion", PRODUCT_VERSION_SHOWN);
         Cvar_Set("cl_updateStatus", "latest");
-        Com_Printf("Quake Zero is up to date (%s)\n", PRODUCT_VERSION);
+        Com_Printf("Quake Zero is up to date (%s)\n", PRODUCT_VERSION_SHOWN);
         return;
     }
     if (Q_stricmp(Cvar_VariableString("cl_updateVersion"), version)) {
