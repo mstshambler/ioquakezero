@@ -265,6 +265,8 @@ typedef struct {
 
     qboolean retailBobCycle;
     qboolean legacyBobCycle;
+
+    int* moveCredit;
 } pmove_t;
 
 void PM_UpdateViewAngles(playerState_t* ps, const usercmd_t* cmd);
@@ -839,6 +841,7 @@ void BG_PlayerStateToEntityState(playerState_t* ps, entityState_t* s, qboolean s
 
 #define QZ_STEPS_VERSION 10007
 #define QZ_CADMG_VERSION 20106
+#define QZ_MOVECREDIT_VERSION 40001
 
 int BG_QzVersion(const char* s);
 

@@ -182,6 +182,11 @@ qboolean FS_PakIsPure(pack_t* pack) {
 	return qtrue;
 }
 
+static qboolean FS_IsWorkshopGibs(const pack_t* pack, const char* filename) {
+	return pack->workshopId && !Q_stricmpn(filename, "dlc_gibs", 8) &&
+		   (!filename[8] || filename[8] == '/' || filename[8] == '\\');
+}
+
 int FS_LoadStack(void) {
 	return fs_loadStack;
 }
@@ -926,7 +931,9 @@ long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_
 		hash = FS_HashFileName(filename, search->pack->hashSize);
 
 		if (search->pack->hashTable[hash]) {
-			if (!unpure && !FS_PakIsPure(search->pack)) {
+			qboolean pure = FS_PakIsPure(search->pack);
+
+			if (!unpure && !pure && !FS_IsWorkshopGibs(search->pack, filename)) {
 				*file = 0;
 				return -1;
 			}
@@ -939,7 +946,7 @@ long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_
 
 					len = strlen(filename);
 
-					if (!(pak->referenced & FS_GENERAL_REF)) {
+					if (!(pak->referenced & FS_GENERAL_REF) && (pure || !FS_IsWorkshopGibs(pak, filename))) {
 						if (!FS_IsExt(filename, ".shader", len) &&
 							!FS_IsExt(filename, ".txt", len) &&
 							!FS_IsExt(filename, ".cfg", len) &&
@@ -2160,7 +2167,7 @@ char** FS_ListFilteredFiles(const char* path, const char* extension, char* filte
 
 	for (search = fs_searchpaths; search; search = search->next) {
 		if (search->pack) {
-			if (!FS_PakIsPure(search->pack)) {
+			if (!FS_PakIsPure(search->pack) && !FS_IsWorkshopGibs(search->pack, path)) {
 				continue;
 			}
 
