@@ -2283,10 +2283,18 @@ static qboolean EqualTCgen( int bundle, const shaderStage_t *st1, const shaderSt
 }
 
 static qboolean StaysBefore( const shader_t *sorted, const shader_t *newShader ) {
-	if ( sorted->sort != newShader->sort ) {
+	/*
+	if (sorted->sort != newShader->sort) {
 		return sorted->sort < newShader->sort ? qtrue : qfalse;
 	}
 	return !newShader->beforeWorld || sorted->beforeWorld ? qtrue : qfalse;
+	*/
+	if (newShader->beforeWorld < sorted->beforeWorld)
+		return qfalse;
+	if (sorted->beforeWorld < newShader->beforeWorld)
+		return qtrue;
+
+	return sorted->sort <= newShader->sort ? qtrue : qfalse;
 }
 
 static void SortNewShader( void ) {
