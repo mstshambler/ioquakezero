@@ -53,6 +53,7 @@ cvar_t* cl_timeNudge;
 cvar_t* cl_autoTimeNudge;
 cvar_t* cl_showTimeDelta;
 cvar_t* cl_smoothClock;
+static cvar_t* cl_saveMutes;
 cvar_t* cl_freezeDemo;
 
 cvar_t* cl_shownet;
@@ -2441,6 +2442,8 @@ static qboolean CL_DemoWorkshopMap(void) {
     return qtrue;
 }
 
+static netadr_t cl_workshopServer;
+
 qboolean CL_InitDownloads(void) {
     char copy[BIG_INFO_STRING];
     const char* list;
@@ -2450,7 +2453,15 @@ qboolean CL_InitDownloads(void) {
 
     list = cl.gameState.stringData + cl.gameState.stringOffsets[CS_STEAM_WORKSHOP_IDS];
     if (!com_sv_running->integer) {
-        Steam_WorkshopServerItems(list);
+        const qboolean sameServer =
+            (qboolean)(!clc.demoplaying && NET_CompareAdr(clc.serverAddress, cl_workshopServer));
+
+        Steam_WorkshopServerItems(list, sameServer);
+        if (clc.demoplaying) {
+            Com_Memset(&cl_workshopServer, 0, sizeof(cl_workshopServer));
+        } else {
+            cl_workshopServer = clc.serverAddress;
+        }
     }
     if (list[0]) {
         Com_Printf(clc.demoplaying ? "Demo uses the following workshop items: %s\n"
@@ -2491,6 +2502,36 @@ qboolean CL_InitDownloads(void) {
     clc.state = CA_CONNECTED;
     cl_workshopActive = qtrue;
     return qtrue;
+}
+
+#define CL_ANNOUNCER_QUAKE3 5
+#define CL_ANNOUNCER_QUAKE3_ITEM 609890750ull
+
+static void CL_AnnouncerFrame(qboolean starting) {
+    static qboolean mounted;
+    static qboolean failed;
+    int ready;
+
+    if (mounted) {
+        return;
+    }
+    if (Cvar_VariableIntegerValue("cg_announcer") != CL_ANNOUNCER_QUAKE3) {
+        failed = qfalse;
+        return;
+    }
+    if (failed) {
+        return;
+    }
+    ready = Steam_WorkshopAnnouncer(CL_ANNOUNCER_QUAKE3_ITEM);
+    if (ready > 0) {
+        mounted = qtrue;
+        if (!starting) {
+            Cvar_Get("cg_announcer", "1", 0)->modificationCount++;
+        }
+    } else if (ready < 0) {
+        failed = qtrue;
+        Com_Printf("The Quake 3 announcer could not be downloaded, using the default voice.\n");
+    }
 }
 
 void CL_WorkshopFrame(void) {
@@ -3115,17 +3156,22 @@ static void CL_QueueInfo(netadr_t from, msg_t* msg) {
     }
 }
 
-static qboolean CL_QueueRemoteCanLeave(void) {
-    const char* warmup;
+int CL_WarmupTime(void) {
+    return atoi(Info_ValueForKey(cl.gameState.stringData + cl.gameState.stringOffsets[CS_WARMUP], "time"));
+}
 
+qboolean CL_QueueWaiting(void) {
+    return clQueue.active || clQueue.offered ? qtrue : qfalse;
+}
+
+qboolean CL_QueueRemoteCanLeave(void) {
     if (!cl.snap.valid) {
         return qfalse;
     }
     if (cl.snap.ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
         return qtrue;
     }
-    warmup = cl.gameState.stringData + cl.gameState.stringOffsets[CS_WARMUP];
-    return atoi(warmup) != 0 ? qtrue : qfalse;
+    return CL_WarmupTime() != 0 ? qtrue : qfalse;
 }
 
 static void CL_QueueFrame(void) {
@@ -3237,7 +3283,7 @@ void CL_QueueDraw(void) {
         }
     } else if (cls.realtime < clQueue.noticeUntil) {
         Q_strncpyz(text, clQueue.notice, sizeof(text));
-    } else {
+    } else if (!CL_FavoriteNotice(text, sizeof(text))) {
         return;
     }
     if (CL_IntroCoversUI() || !cls.whiteShader) {
@@ -3340,6 +3386,9 @@ void CL_ConnectionlessPacket(netadr_t from, msg_t* msg) {
     }
 
     if (!Q_stricmp(c, "infoResponse")) {
+        if (CL_FavoriteInfo(from, msg)) {
+            return;
+        }
         CL_QueueInfo(from, msg);
         CL_ServerInfoPacket(from, msg);
         return;
@@ -3731,6 +3780,7 @@ void CL_Frame(int msec) {
         CL_SteamServersFrame();
 
         CL_WorkshopFrame();
+        CL_AnnouncerFrame(qfalse);
         CL_WarmPlayers();
         if (!com_demoWindowParent) {
             CL_UpdateFrame();
@@ -3745,6 +3795,8 @@ void CL_Frame(int msec) {
 
         CL_WebImage_Frame();
         CL_Discord_Frame();
+        CL_MusicFrame();
+        CL_FavoritesFrame();
     }
 
     SCR_UpdateScreen();
@@ -3779,11 +3831,20 @@ static __attribute__((format(printf, 2, 3))) void QDECL CL_RefPrintf(int print_l
     }
 }
 
+static Q_ATOMIC int cl_refJobs;
+
+static void CL_RefJobsSubmit(void (*function)(void*), void* data) {
+    Com_JobsSubmitCounted(function, data, &cl_refJobs);
+}
+
 void CL_ShutdownRef(void) {
     CL_IntroShutdown();
 
     if (re.Shutdown) {
         re.Shutdown(qtrue);
+    }
+    while (cl_refJobs) {
+        Sys_ThreadYield();
     }
 
     Com_Memset(&re, 0, sizeof(re));
@@ -3960,7 +4021,7 @@ void CL_InitRef(void) {
     ri.LateTurnMark = CL_LateTurnMark;
     ri.LateTurnRead = CL_LateTurnRead;
     ri.Inflate = CL_RefInflate;
-    ri.JobsSubmit = Com_JobsSubmit;
+    ri.JobsSubmit = CL_RefJobsSubmit;
     ri.JobWorkers = Com_JobWorkers;
     ri.Sleep = Sys_Sleep;
     ri.ThreadYield = Sys_ThreadYield;
@@ -4361,19 +4422,19 @@ void CL_Init(void) {
     cl_shownet = Cvar_Get("cl_shownet", "0", CVAR_TEMP);
     cl_showSend = Cvar_Get("cl_showSend", "0", CVAR_TEMP);
     cl_showTimeDelta = Cvar_Get("cl_showTimeDelta", "0", CVAR_TEMP);
-    cl_smoothClock = Cvar_Get("cl_smoothClock", "1", CVAR_ARCHIVE);
+    cl_smoothClock = Cvar_Get("cl_smoothClock", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
     cl_freezeDemo = Cvar_Get("cl_freezeDemo", "0", CVAR_TEMP);
     rcon_client_password = Cvar_Get("rconPassword", "", CVAR_TEMP);
     cl_activeAction = Cvar_Get("activeAction", "", CVAR_TEMP);
 
     cl_timedemo = Cvar_Get("timedemo", "0", 0);
     cl_timedemoLog = Cvar_Get("cl_timedemoLog", "", CVAR_ARCHIVE);
-    cl_autoRecordDemo = Cvar_Get("cl_autoRecordDemo", "0", CVAR_ARCHIVE);
-    cl_gametypeConfig = Cvar_Get("cl_gametypeConfig", "0", CVAR_ARCHIVE);
-    cl_mapConfig = Cvar_Get("cl_mapConfig", "0", CVAR_ARCHIVE);
-    cl_matchAlerts = Cvar_Get("cl_matchAlerts", "7", CVAR_ARCHIVE);
-    cl_videoFrameRate = Cvar_Get("cl_videoFrameRate", "60", CVAR_ARCHIVE);
-    cl_videoCrf = Cvar_Get("cl_videoCrf", "16", CVAR_ARCHIVE);
+    cl_autoRecordDemo = Cvar_Get("cl_autoRecordDemo", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
+    cl_gametypeConfig = Cvar_Get("cl_gametypeConfig", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
+    cl_mapConfig = Cvar_Get("cl_mapConfig", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
+    cl_matchAlerts = Cvar_Get("cl_matchAlerts", "7", CVAR_ARCHIVE | CVAR_USERSAVE);
+    cl_videoFrameRate = Cvar_Get("cl_videoFrameRate", "60", CVAR_ARCHIVE | CVAR_USERSAVE);
+    cl_videoCrf = Cvar_Get("cl_videoCrf", "16", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_Get("cl_videoRecording", "0", CVAR_ROM);
     cl_aviMotionJpeg = Cvar_Get("cl_aviMotionJpeg", "1", CVAR_ARCHIVE);
     cl_forceavidemo = Cvar_Get("cl_forceavidemo", "0", 0);
@@ -4407,7 +4468,7 @@ void CL_Init(void) {
 
     cl_allowDownload = Cvar_Get("cl_allowDownload", "0", CVAR_ARCHIVE);
     cl_followRedirect = Cvar_Get("cl_followRedirect", "1", CVAR_ARCHIVE);
-    cl_autoReconnect = Cvar_Get("cl_autoReconnect", "1", CVAR_ARCHIVE);
+    cl_autoReconnect = Cvar_Get("cl_autoReconnect", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_Get("cl_redirectButtons", "", CVAR_ROM);
     CL_UpdateInit();
 #ifdef USE_CURL_DLOPEN
@@ -4420,6 +4481,7 @@ void CL_Init(void) {
 #else
     cl_inGameVideo = Cvar_Get("r_inGameVideo", "1", CVAR_ARCHIVE);
 #endif
+    cl_saveMutes = Cvar_Get("cl_saveMutes", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
 
     cl_serverStatusResendTime = Cvar_Get("cl_serverStatusResendTime", "750", 0);
 
@@ -4560,6 +4622,10 @@ void CL_Init(void) {
 
     Cvar_Set("cl_running", "1");
 
+    CL_MusicInit();
+    CL_FavoritesInit();
+    CL_AnnouncerFrame(qtrue);
+
     Com_Printf("----- Client Initialization Complete -----\n");
 }
 
@@ -4584,6 +4650,8 @@ void CL_Shutdown(char* finalmsg, qboolean disconnect, qboolean quit) {
     noGameRestart = quit;
 
     CL_Discord_Shutdown();
+    CL_MusicShutdown();
+    CL_FavoritesShutdown();
     CL_VoiceVolumesSave();
 
     if (disconnect)
@@ -5088,12 +5156,60 @@ void CL_GlobalServers_f(void) {
 
 #define CL_MAX_IGNORED 64
 
+#define CL_IGNORED_FILE "muted.txt"
+
 static uint64_t cl_ignored[CL_MAX_IGNORED];
 static int cl_numIgnored;
+static qboolean cl_ignoredLoaded;
+
+static void CL_IgnoredLoad(void) {
+    char* buffer = NULL;
+    char* p;
+    const char* token;
+
+    if (!cl_saveMutes->integer || cl_ignoredLoaded) {
+        return;
+    }
+    cl_ignoredLoaded = qtrue;
+    FS_ReadFile(CL_IGNORED_FILE, (void**)&buffer);
+    if (!buffer) {
+        return;
+    }
+    p = buffer;
+    while (cl_numIgnored < CL_MAX_IGNORED && (token = COM_Parse(&p))[0]) {
+        uint64_t steamId = strtoull(token, NULL, 10);
+        int i;
+
+        for (i = 0; i < cl_numIgnored && cl_ignored[i] != steamId; i++) {
+        }
+        if (steamId && i == cl_numIgnored) {
+            cl_ignored[cl_numIgnored++] = steamId;
+        }
+    }
+    FS_FreeFile(buffer);
+}
+
+static void CL_IgnoredSave(void) {
+    fileHandle_t f;
+    int i;
+
+    if (!cl_saveMutes->integer) {
+        return;
+    }
+    f = FS_FOpenFileWrite(CL_IGNORED_FILE);
+    if (!f) {
+        return;
+    }
+    for (i = 0; i < cl_numIgnored; i++) {
+        FS_Printf(f, "%llu\n", (unsigned long long)cl_ignored[i]);
+    }
+    FS_FCloseFile(f);
+}
 
 qboolean CL_VoiceIsIgnored(uint64_t steamId) {
     int i;
 
+    CL_IgnoredLoad();
     for (i = 0; i < cl_numIgnored; i++) {
         if (cl_ignored[i] == steamId) {
             return qtrue;
@@ -5108,14 +5224,17 @@ qboolean CL_VoiceToggleIgnore(uint64_t steamId) {
     if (!steamId) {
         return qfalse;
     }
+    CL_IgnoredLoad();
     for (i = 0; i < cl_numIgnored; i++) {
         if (cl_ignored[i] == steamId) {
             cl_ignored[i] = cl_ignored[--cl_numIgnored];
+            CL_IgnoredSave();
             return qfalse;
         }
     }
     if (cl_numIgnored < CL_MAX_IGNORED) {
         cl_ignored[cl_numIgnored++] = steamId;
+        CL_IgnoredSave();
     }
     return qtrue;
 }

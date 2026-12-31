@@ -133,6 +133,8 @@ static const cvarHelp_t cvarHelp[] = {
                              HV("7") "Pulses and takes a colour by the kind of hit\n"
                              HV("8") "Pulses and takes " HC("cg_crosshairHitColor")},
     {"cg_crosshairHitColor", "crosshair colour after a hit, from the " HC("cg_crosshairColor") " palette"},
+    {"cg_crosshairReload", "changes the crosshair colour while your railgun or shotgun reloads; 0 leaves it as it is"},
+    {"cg_crosshairReloadColor", "crosshair colour while reloading, from the " HC("cg_crosshairColor") " palette"},
     {"cg_crosshairHitTime", "milliseconds the crosshair hit effect lasts"},
     {"cg_crosshairStyle", "which crosshair is drawn\n"
                           HV("0") "One of the stock crosshairs, see " HC("cg_drawCrosshair") "\n"
@@ -329,6 +331,7 @@ static const cvarHelp_t cvarHelp[] = {
                          HV("0") "Off\n"
                          HV("1") "Only near the middle of the screen\n"
                          HV("2") "Always"},
+    {"cg_overheadNamesScale", "size of the names, boxes and bars over players, from 0.5 to 2; 1 is the standard size"},
     {"cg_overheadNamesWidth", "most width of the names over players"},
     {"cg_teammatePOIs", "markers over your teammates when " HC("cg_teammateNames") " is 0"},
     {"cg_teammatePOIsMaxWidth", "largest size of the teammate markers"},
@@ -337,6 +340,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_drawDeadFriendTime", "milliseconds a marker stays where a teammate died"},
     {"cg_flagPOIs", "markers over the flags"},
     {"cg_powerupPOIs", "markers over the powerups; 0 turns them off"},
+    {"cg_poiMaxSize", "largest size on screen of the icons over players and items, out of 480; 0 for no limit, as in Quake Live"},
     {"cg_poiMaxWidth", "largest size of the flag and powerup markers"},
     {"cg_poiMinWidth", "smallest size of the flag and powerup markers"},
     {"cg_drawSprites", "sprites over players: chat balloon, medals and markers"},
@@ -351,6 +355,8 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_teamChatTime", "milliseconds chat lines stay on the screen"},
     {"cg_teamChatHeight", "lines of chat kept on the screen"},
     {"cg_chatHistoryLength", "lines kept in the chat history"},
+    {"cg_chatMaxRepeats", "copies of the same message shown when someone repeats it within 10 seconds; 0 shows them all"},
+    {"cg_chatWidth", "widest a chat line gets before it continues below, out of 640; 0 for no limit"},
 
     {"cg_specItemTimers", "spectators: item respawn timers down the left; add the values\n"
                           HV("1") "Powerups\n"
@@ -387,7 +393,8 @@ static const cvarHelp_t cvarHelp[] = {
                      HV("1") "Default\n"
                      HV("2") "Vadrigar\n"
                      HV("3") "Daemia\n"
-                     HV("4") "Classic, the old Quake Live voice; lines it never had stay silent"},
+                     HV("4") "Classic, the old Quake Live voice; lines it never had stay silent\n"
+                     HV("5") "Quake 3, downloaded from the Steam Workshop the first time"},
     {"cg_announcerLastStandingVO", "the announcer calls out the last player standing"},
     {"cg_announcerLeadsVO", "the announcer calls out changes of the lead"},
     {"cg_announcerRewardsVO", "the announcer calls out medals"},
@@ -439,6 +446,9 @@ static const cvarHelp_t cvarHelp[] = {
     {"s_damageSoundVolume", "Adjust the volume of " HC("cg_damageSound") "."},
     {"s_announcerVolume", "volume of the announcer"},
     {"s_playSoundVolume", "volume of the sounds a server plays on its own, like a plugin's; 0 turns them off"},
+    {"s_ownJumpVolume", "volume of your own jump sound, from 0 to 1; other players sound the same"},
+    {"cg_ownWeaponSounds", "uses your own files for the sounds of your weapons, from baseqz/sound/own: rl.wav for the rocket launcher, lg.wav and lg_loop.wav for the lightning gun, and so on with g, mg, sg, gl, rg, pg, bfg, gh, ng, pl, cg and hmg; .ogg works too, a missing file keeps the original sound and other players sound the same"},
+    {"s_ownPainVolume", "volume of your own pain and fall sounds, from 0 to 1; other players sound the same"},
     {"s_ambient", "the maps' ambient sounds"},
 
     {"cg_freezeTotals", "Team totals on the Freeze Tag scoreboard.\n"
@@ -494,6 +504,13 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_screenDamageAlpha", "strength of the flash when an enemy hurts you"},
     {"cg_screenDamageAlpha_Team", "strength of the flash when a teammate hurts you"},
 
+    {"cg_ragdoll", "dead bodies fall with physics\n"
+                   "0 = original\n"
+                   "1 = they come apart, with blood\n"
+                   "2 = they come apart, no blood\n"
+                   "3 = they stay whole, no blood"},
+    {"cg_ragdollGibLifetime", "milliseconds the pieces of a body stay, with " HC("cg_ragdoll")},
+    {"cg_ragdollMax", "bodies with physics at once; past this the oldest goes back to the original body, with " HC("cg_ragdoll")},
     {"cg_railStyle", "rail trail\n"
                      HV("1") "Beam\n"
                      HV("2") "Spiral"},
@@ -925,7 +942,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"in_mouseMode", "how the mouse is actually being read (set by the game)"},
     {"cl_freelook", "the mouse also looks up and down"},
     {"cl_run", "runs by default; +speed walks"},
-    {"cl_webImages", "1 shows in the console, under the message, the pictures and GIFs linked from Imgur, Giphy, Tenor and Discord, and the chat says the player sent an image. 0 leaves the link as text and fetches nothing"},
+    {"cl_webImages", "1 shows in the console, under the message, the pictures and GIFs linked from Imgur, Giphy, Tenor and other image sites, and the chat says the player sent an image. 0 leaves the link as text and fetches nothing"},
     {"cl_webImageMaxKB", "the most a picture or a GIF from a link may weigh, in kilobytes"},
     {"cl_yawspeed", "turning speed with the keys, in degrees per second"},
     {"cl_pitchspeed", "looking up and down with the keys, in degrees per second"},
@@ -948,6 +965,10 @@ static const cvarHelp_t cvarHelp[] = {
                        HV("2") "Flashes the task bar\n"
                        HV("4") "Beeps once, on Windows\n"
                        HV("8") "Turns the sound back on"},
+    {"cl_pauseMusic", "pauses Spotify, YouTube and other players while you play a live match and resumes them when it ends, when you\n"
+                      "spectate or when you leave; in Clan Arena also while you are dead (Windows and Linux)"},
+    {"cl_favoriteAlert", "tells you when someone joins one of your favorite servers that was empty; never during a live match\n"
+                         "uses the favorites of Steam and of the launcher; " HC("joinfavorite") " joins the server"},
     {"cl_videoFrameRate", "frames per second of the " HC("video") " command"},
     {"cl_videoCrf", "quality of the " HC("video") " command with ffmpeg: lower is better and larger, 16 looks the same as the game"},
     {"cl_aviMotionJpeg", "captures video as motion JPEG"},
@@ -983,10 +1004,9 @@ static const cvarHelp_t cvarHelp[] = {
     {"s_device", "Audio output device name. Leave empty to use the system default. Use /s_deviceList to list available devices."},
     {"s_show", "prints the sounds that play"},
     {"s_testsound", "plays a test tone"},
-    {"s_sdlBits", "sound sample bits"},
-    {"s_sdlSpeed", "sound sample rate; 0 for the default"},
+    {"s_sdlSpeed", "Set the sound mixing rate: 44100 or 48000. 0 uses 44100."},
     {"s_sdlChannels", "sound channels"},
-    {"s_sdlDevSamps", "size of the sound device's buffer, in samples; 0 for the default"},
+    {"s_sdlDevSamps", "Set the size of the sound device's buffer, in samples. 0 uses the default."},
     {"com_soundMegs", "megabytes of memory for sounds"},
 
     {"in_mouse", "uses the mouse"},
@@ -1119,6 +1139,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"com_zoneMegs", "megabytes of zone memory"},
     {"com_ansiColor", "colours in the terminal"},
     {"com_pipefile", "file the game reads commands from"},
+    {"cl_saveMutes", "keeps the players you mute muted the next time you play; 0 forgets them when you close the game"},
     {"cl_allowConsoleChat", "text typed in the console without a slash is said in chat"},
     {"com_allowConsole", "lets the console be opened with the console key or toggleconsole"},
     {"cl_demoRecordMessage", "the recording indicator while a demo is being recorded: 0 none, 1 full, 2 short"},
@@ -1253,6 +1274,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"s_pvs", "only plays the sounds of what you could see from where you stand"},
     {"s_voiceStep", "extra time incoming voice waits before it plays, in seconds"},
     {"r_availableModes", "set by the game: the screen modes the card and the screen take"},
+    {"r_availableRefresh", "set by the game: the refresh rates the screen takes, in hertz"},
     {"r_customPixelAspect", "shape of the pixel for " HC("r_mode") " -1; 1 is square"},
     {"r_dlightSaturation", "colour of the dynamic lights; 1 is the full colour and 0 is grey"},
     {"r_mapOverBrightCap", "brightest the map's lighting is allowed to get"},
@@ -1274,7 +1296,7 @@ static const cvarHelp_t cvarHelp[] = {
                         "new size where the renderer can"},
     {"r_showSmp", "with the renderer thread on, prints R each frame the game waited for it and a dot when it did not"},
     {"r_smp", "Render on a separate thread while the game prepares the next frame. The game times the start of each frame to minimize added latency. Requires vid_restart."},
-    {"r_lateTurn", "Reflex 2 (Windows only). Quake Zero applies the latest mouse input to the view just before submitting each frame to the GPU. Works on any GPU. Shooting and movement are unchanged."},
+    {"r_lateTurn", "Reflex 2 (Windows only). Quake Zero applies the latest mouse input to the view just before submitting each frame to the GPU. Works on any GPU. Shooting and movement are unchanged. Between us, it's still Reflex 1. We made a few improvements and thought the 2 looked good on it."},
     {"r_dxgiPresent", "Choose how Vulkan presents frames on Windows.\n"
                       HV("0") "Use the graphics driver.\n"
                       HV("1") "Use Windows on Intel graphics and on NVIDIA GPUs when the display is connected to another GPU.\n"
@@ -1965,6 +1987,7 @@ static const char* const cvarDecimal[] = {
     "cg_drawTeamOverlayOpacity",
     "cg_enemyCrosshairNamesOpacity",
     "cg_kickScale",
+    "cg_lightningOpacity",
     "cg_playerLean",
     "cg_railImpactScale",
     "cg_teammateCrosshairNamesOpacity",
@@ -1973,6 +1996,8 @@ static const char* const cvarDecimal[] = {
     "s_announcerVolume",
     "s_damageSoundVolume",
     "s_hitBeepVolume",
+    "s_ownJumpVolume",
+    "s_ownPainVolume",
     "s_playSoundVolume",
 };
 

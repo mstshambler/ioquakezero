@@ -421,7 +421,10 @@ void FS_Shutdown(qboolean closemfp);
 qboolean FS_ConditionalRestart(int checksumFeed, qboolean disconnect);
 void FS_Restart(int checksumFeed);
 void FS_WorkshopRestart(void);
+void FS_WorkshopRemount(void);
 qboolean FS_WorkshopMounted(uint64_t item);
+qboolean FS_MountAnnouncer(const char* folder);
+qboolean FS_WorkshopOutdated(const char* folder);
 uint64_t FS_WorkshopFindMap(const char* root, const char* map, char* folder, int size);
 void FS_WarmPrefix(const char* prefix);
 
@@ -849,7 +852,10 @@ int Sys_Milliseconds(void);
 int64_t Sys_Microseconds(void);
 qboolean Sys_SleepMicroseconds(int64_t usec);
 
-qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes);
+#ifdef _WIN32
+qboolean Sys_HttpComplete(void* request, int total);
+#endif
+qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes, char* moved, int movedSize);
 
 void* Sys_ThreadCreate(void (*function)(void*), void* argument);
 void* Sys_PipeOpen(const char* const* argv, const char* logPath);
@@ -890,6 +896,7 @@ int Sys_ProcessorCount(void);
 
 void Com_JobsInit(void);
 void Com_JobsSubmit(void (*function)(void*), void* data);
+void Com_JobsSubmitCounted(void (*function)(void*), void* data, Q_ATOMIC int* pending);
 int Com_JobWorkers(void);
 
 qboolean Sys_RandomBytes(byte* string, int len);

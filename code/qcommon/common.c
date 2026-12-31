@@ -438,6 +438,17 @@ void Com_StartupVariable(const char* match) {
     }
 }
 
+static qboolean Com_StartsMap(void) {
+    int i;
+
+    for (i = 0; i < com_numConsoleLines; i++) {
+        if (com_consoleLines[i] && (!Q_stricmpn(com_consoleLines[i], "map ", 4) || !Q_stricmpn(com_consoleLines[i], "devmap ", 7))) {
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
 qboolean Com_AddStartupCommands(void) {
     int i;
     qboolean added;
@@ -2139,7 +2150,7 @@ void Com_Init(char* commandLine) {
 #endif
     com_priority = Cvar_Get("com_priority", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_CheckRange(com_priority, 0, 2, qtrue);
-    com_blood = Cvar_Get("com_blood", "1", CVAR_ARCHIVE);
+    com_blood = Cvar_Get("com_blood", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
 
     com_logfile = Cvar_Get("logfile", "0", CVAR_TEMP);
     com_appendLogfile = Cvar_Get("appendlogfile", "0", CVAR_TEMP);
@@ -2161,15 +2172,15 @@ void Com_Init(char* commandLine) {
     com_ansiColor = Cvar_Get("com_ansiColor", "0", CVAR_ARCHIVE);
 
     com_unfocused = Cvar_Get("com_unfocused", "0", CVAR_ROM);
-    com_maxfpsUnfocused = Cvar_Get("com_maxfpsUnfocused", "60", CVAR_ARCHIVE);
+    com_maxfpsUnfocused = Cvar_Get("com_maxfpsUnfocused", "60", CVAR_ARCHIVE | CVAR_USERSAVE);
     com_minimized = Cvar_Get("com_minimized", "0", CVAR_ROM);
-    com_maxfpsMinimized = Cvar_Get("com_maxfpsMinimized", "10", CVAR_ARCHIVE);
-    com_busyWait = Cvar_Get("com_busyWait", "0", CVAR_ARCHIVE);
+    com_maxfpsMinimized = Cvar_Get("com_maxfpsMinimized", "10", CVAR_ARCHIVE | CVAR_USERSAVE);
+    com_busyWait = Cvar_Get("com_busyWait", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
 
     Cvar_Get("com_pid", va("%d", Sys_PID()), CVAR_ROM);
     Cvar_Get("sv_idleRestart", "1", 0);
     com_workers = Cvar_Get("com_workers", "-1", CVAR_ARCHIVE | CVAR_LATCH);
-    com_preciseFrameTiming = Cvar_Get("com_preciseFrameTiming", "1", CVAR_ARCHIVE);
+    com_preciseFrameTiming = Cvar_Get("com_preciseFrameTiming", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
 
     Com_JobsInit();
     Cvar_Get("com_errorMessage", "", CVAR_ROM | CVAR_NORESTART);
@@ -2185,7 +2196,7 @@ void Com_Init(char* commandLine) {
     Cvar_Get("web_browserActive", "0", CVAR_ROM);
     com_allowConsole = Cvar_Get("com_allowConsole", "1", CVAR_ARCHIVE | CVAR_REPLICATE | CVAR_USERSAVE);
 
-    con_completionStyle = Cvar_Get("con_completionStyle", "0", CVAR_ARCHIVE);
+    con_completionStyle = Cvar_Get("con_completionStyle", "0", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_CheckRange(con_completionStyle, 0, 1, qtrue);
     Cvar_SetHelp("con_completionStyle", "auto-completion style\n"
                  S_COLOR_VAL "    0 " S_COLOR_HELP "= Legacy, always print all the matches\n"
@@ -2223,7 +2234,7 @@ void Com_Init(char* commandLine) {
 
     Com_Printf("--- Common Initialization Complete ---\n");
 
-    if (com_dedicated->integer) {
+    if (com_dedicated->integer && (!Com_StartsMap() || (Cvar_Flags("serverstartup") & CVAR_STARTUP))) {
         Cbuf_AddText("vstr serverstartup\n");
     }
 }
@@ -2706,6 +2717,7 @@ static void Com_FrameTimeSample(void) {
 typedef struct {
     void (*function)(void*);
     void* data;
+    Q_ATOMIC int* pending;
 } comJob_t;
 
 static comJob_t com_jobQueue[COM_MAX_JOBS];
@@ -2732,6 +2744,11 @@ static void Com_JobWorker(void* unused) {
         Sys_MutexUnlock(com_jobMutex);
 
         job.function(job.data);
+        if (job.pending) {
+            Sys_MutexLock(com_jobMutex);
+            (*job.pending)--;
+            Sys_MutexUnlock(com_jobMutex);
+        }
     }
 }
 
@@ -2770,7 +2787,7 @@ int Com_JobWorkers(void) {
     return com_jobWorkers;
 }
 
-void Com_JobsSubmit(void (*function)(void*), void* data) {
+void Com_JobsSubmitCounted(void (*function)(void*), void* data, Q_ATOMIC int* pending) {
     qboolean queued = qfalse;
 
     if (com_jobWorkers) {
@@ -2778,6 +2795,10 @@ void Com_JobsSubmit(void (*function)(void*), void* data) {
         if (com_jobHead - com_jobTail < COM_MAX_JOBS) {
             com_jobQueue[com_jobHead & (COM_MAX_JOBS - 1)].function = function;
             com_jobQueue[com_jobHead & (COM_MAX_JOBS - 1)].data = data;
+            com_jobQueue[com_jobHead & (COM_MAX_JOBS - 1)].pending = pending;
+            if (pending) {
+                (*pending)++;
+            }
             com_jobHead++;
             queued = qtrue;
         }
@@ -2788,6 +2809,10 @@ void Com_JobsSubmit(void (*function)(void*), void* data) {
         return;
     }
     function(data);
+}
+
+void Com_JobsSubmit(void (*function)(void*), void* data) {
+    Com_JobsSubmitCounted(function, data, NULL);
 }
 
 static void Com_IdleExit(void) {

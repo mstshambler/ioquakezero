@@ -6,6 +6,7 @@ static const stOption_t stOpts_r_windowedmode[] = {{"Desktop", "-2"}, {"Custom",
 static const stOption_t stOpts_r_fullscreen[] = {{"Windowed", "0"}, {"Fullscreen", "1"}, {"Borderless", "2"}};
 static const stOption_t stOpts_r_monitor[] = {{"Automatic", "0"}, {"Monitor 1", "1"}, {"Monitor 2", "2"}, {"Monitor 3", "3"}, {"Monitor 4", "4"}};
 static const stOption_t stOpts_cg_flagstyle[] = {{"Cloth", "1"}, {"Hologram", "2"}};
+static const stOption_t stOpts_cg_ragdoll[] = {{"Original", "0"}, {"Come Apart", "1"}, {"Come Apart (No Blood)", "2"}, {"Whole", "3"}};
 static const stOption_t stOpts_cg_damageplum[] = {{"Off", ""}, {"Splash and Spread (SG GL RL PG BFG)", "sg gl rl pg bfg"}, {"All Weapons", "g mg sg gl rl lg rg pg bfg gh cg ng pl hmg"}};
 static const stOption_t stOpts_cg_damageplumcolorstyle[] = {{"One Color Fade", "1"}, {"Damage Colors", "2"}, {"Weapon Colors", "3"}, {"Custom Color", "4"}};
 static const stOption_t stOpts_cg_damageplumstack[] = {{"Every Hit", "0"}, {"Combine (OSP)", "1"}, {"Grow in Place", "2"}, {"Total Only", "3"}};
@@ -53,7 +54,7 @@ static const stOption_t stOpts_r_texturemode[] = {{"Nearest", "GL_NEAREST_MIPMAP
 static const stOption_t stOpts_r_picmip[] = {{"Low", "8"}, {"Medium", "2"}, {"High", "0"}};
 static const stOption_t stOpts_r_enablebloom[] = {{"Off", "0"}, {"On (One Pass)", "1"}, {"On (Two Passes)", "2"}};
 static const stOption_t stOpts_r_colorblind[] = {{"Off", "0"}, {"Protanopia", "1"}, {"Deuteranopia", "2"}, {"Tritanopia", "3"}};
-static const stOption_t stOpts_cg_announcer[] = {{"Default", "1"}, {"Vadrigar", "2"}, {"Daemia", "3"}, {"Classic", "4"}};
+static const stOption_t stOpts_cg_announcer[] = {{"Default", "1"}, {"Vadrigar", "2"}, {"Daemia", "3"}, {"Classic", "4"}, {"Quake 3", "5"}};
 static const stOption_t stOpts_cg_hitbeep[] = {{"None", "0"}, {"Single Pitch", "1"}, {"Ascending", "2"}, {"Descending", "3"},
                                                   {"OSP (Pitch Down)", "4"}, {"OSP (Pitch Up)", "5"}, {"QC (Pitch Down)", "6"}, {"QC (Pitch Up)", "7"},
                                                   {"QC-2 (Pitch Down)", "8"}, {"QC-2 (Pitch Up)", "9"}, {"QC-2 (Single Pitch)", "10"}};
@@ -129,6 +130,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_INPUT, "Vote Yes", "vote yes", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_INPUT, "Vote No", "vote no", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_INPUT, "Ready Up", "readyup", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
+    {ST_TAB_INPUT, "Join Favorite Server", "joinfavorite", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, "Connect to the server shown in the alert.", 1},
     {ST_TAB_INPUT, "Take Screenshot", "screenshotjpeg", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_INPUT, "Talk", "messagemode", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
     {ST_TAB_INPUT, "Team Talk", "messagemode2", ST_BIND, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
@@ -188,6 +190,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_GAME, "Sparks Velocity", "cg_impactsparksvelocity", ST_RANGE, -128.0f, 128.0f, 8.0f, NULL, 0, "The direction and speed in which impact spark embers float.", 0},
     {ST_TAB_GAME, "Player Taunts", "cg_allowtaunt", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Toggle whether you hear and see players' taunt gestures.", 0},
     {ST_TAB_GAME, "Darken Dead Bodies", "cg_deadbodydarken", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Desaturate and darken the corpse of a dead player using a brightskin.", 0},
+    {ST_TAB_GAME, "Falling Bodies", "cg_ragdoll", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_ragdoll, 4, "Use physics to control how bodies fall when players die. Choose Original to use the standard death animation.", 0},
     {ST_TAB_GAME, "Spectator Count", "ch_drawspectators", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Show how many players are watching you, next to the FPS counter. The server has to send it.", 0},
     {ST_TAB_GAME, "Field of View", "cg_fov", ST_RANGE, 10.0f, 130.0f, 1.0f, NULL, 0, "Field of Vision, how wide of an area you can see.", 1},
     {ST_TAB_GAME, "Ultrawide View", "cg_fovaspect", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Expands the horizontal field of view on screens wider than 16:9 instead of stretching the image.", 1},
@@ -202,10 +205,13 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_GAME, "Config per Map", "cl_mapconfig", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Runs mapConfig-<map>.cfg from baseqz before a map loads (e.g. mapConfig-campgrounds.cfg). Other maps use mapConfig-default.cfg.", 1},
     {ST_TAB_GAME, "Enable Console", "com_allowconsole", ST_BOOL, 0.0f, 2.0f, 0.0f, NULL, 0, "Enable the ability to easily lower the console with the ~ key", 1},
     {ST_TAB_GAME, "Allow Console Chat", "cl_allowconsolechat", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Enable the ability to chat in the console without the use of the 'say' command.", 1},
+    {ST_TAB_GAME, "Remember Muted Players", "cl_savemutes", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Keep players muted the next time you play.", 1},
     {ST_TAB_GAME, "Images in Chat", "cl_webImages", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Show linked images and GIFs below chat messages in the console. Turn this off to show links only.", 1},
     {ST_TAB_GAME, "Teammate Indicators", "cg_teammatenames", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_cg_teammatenames, 3, "Names over your teammates, with their health and armor. Targeted shows them only near your crosshair.", 1},
+    {ST_TAB_GAME, "Name Size", "cg_overheadnamesscale", ST_RANGE, 0.5f, 2.0f, 0.1f, NULL, 0, "Set the size of names, boxes and bars above players. The default is 1.", 1},
     {ST_TAB_GAME, "Teammate POIs", "cg_teammatepois", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Markers over your teammates when Teammate Indicators is None.", 1},
     {ST_TAB_GAME, "Auto Stats", "ch_autostats", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Save the console with the final scores to a file under stats/ when a match ends.", 1},
+    {ST_TAB_GAME, "Favorite Server Notice", "cl_favoriteAlert", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Get an alert when someone joins an empty server on your favorites list. Press your Join Favorite Server key to connect. Alerts only appear in the menu, during warmup, or while spectating.", 0},
     {ST_TAB_GAME, "Check for Updates", "cl_checkupdates", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Ask at startup whether a newer version is out and say so in the main menu.", 1},
     {ST_TAB_GAME, "Ask to Open Steam", "com_steamprompt", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "At startup, offer to open Steam when it is not running.", 1},
     {ST_TAB_GAME, "Damage Numbers", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, -1},
@@ -260,12 +266,15 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_HUD, "Draw Attacker", "cg_drawattacker", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Draw the name and head of the player who last hit you on your HUD.", 1},
     {ST_TAB_HUD, "Frag Message", "cg_drawfragmessages", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Display large center print text upon earning a frag.", 1},
     {ST_TAB_HUD, "Power-up Indicators", "cg_poweruppois", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_poweruppois, 3, "Markers over the power-ups. Through Walls shows a marker only while the power-up is out of sight; Always On shows it all the time.", 1},
+    {ST_TAB_HUD, "Icon Size Limit", "cg_poimaxsize", ST_RANGE, 0.0f, 240.0f, 16.0f, NULL, 0, "Limit the size of icons above players and items so they don't block your view up close. Set to 0 for no limit.", 1},
     {ST_TAB_HUD, "Game Events in Kill Feed", "ch_gameevents", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "The kill feed also shows flag takes and captures, and, while you spectate, what the players pick up.", 1},
     {ST_TAB_HUD, "Direct Hits in Kill Feed", "cg_obituaryDirectHit", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Mark direct rocket, grenade and BFG hits with an arrow over the weapon icon.", 1},
     {ST_TAB_HUD, "Highlight Your Kills", "cg_obituaryHighlight", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_obituaryhighlight, 3, "Highlight your kills and deaths in the kill feed. Choose Red for a red border around both. With Green Kills, the border is green when you kill an enemy, red when you die or kill a teammate, and gray for suicides.", 1},
     {ST_TAB_HUD, "Animated Chat", "ch_animatescroll", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Chat lines, item pickups and the name under your crosshair fade and slide in and out instead of popping.", 1},
     {ST_TAB_HUD, "Chat Size", "ch_chatscale", ST_RANGE, 0.5f, 2.0f, 0.1f, NULL, 0, "Size of the chat text and its history. 1 is the standard size.", 1},
     {ST_TAB_HUD, "Chat Lines", "ch_chatlines", ST_RANGE, 1.0f, 10.0f, 1.0f, NULL, 0, NULL, 1},
+    {ST_TAB_HUD, "Chat Width", "cg_chatwidth", ST_RANGE, 0.0f, 640.0f, 20.0f, NULL, 0, "Set the width at which long messages wrap to the next line. Set to 0 for no limit.", 1},
+    {ST_TAB_HUD, "Repeated Messages", "cg_chatmaxrepeats", ST_RANGE, 0.0f, 10.0f, 1.0f, NULL, 0, "Limit how many times the same message appears within 10 seconds. Set to 0 to show all repeats.", 1},
     {ST_TAB_HUD, "Animated Medals", "ch_animaterewardicons", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_ch_animaterewardicons, 3, "How a medal animates when you earn one: still, played once, or looped.", 1},
     {ST_TAB_HUD, "Typing Balloon Animation", "cg_animatechatballoon", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Animate the balloon over players who are typing.", 1},
     {ST_TAB_HUD, "Zoom Animation Time", "cg_zoomanimationtime", ST_RANGE, 0.0f, 500.0f, 10.0f, NULL, 0, "How long the zoom takes to go in or out, in milliseconds. 0 is instant.", 1},
@@ -327,6 +336,8 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_CROSSHAIR, "Hit Time", "cg_crosshairhittime", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_cg_crosshairhittime, 3, "How long the hit effect lasts.", 0, 0},
     {ST_TAB_CROSSHAIR, "Distance Scaling", "cg_crosshairautoscale", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Shrink the crosshair to 60% as surface distance increases from 200 to 2200 units.", 0, 0},
     {ST_TAB_CROSSHAIR, "Pickup Pulse", "cg_crosshairpulse", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Momentarily enlarge the crosshair when an item is picked up.", 0, 0},
+    {ST_TAB_CROSSHAIR, "Color While Reloading", "cg_crosshairreload", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Change the crosshair color while the Railgun or Shotgun reloads.", 0, 0},
+    {ST_TAB_CROSSHAIR, "Reload Color", "cg_crosshairreloadcolor", ST_PALETTE, 1.0f, 26.0f, 0.0f, NULL, 0, "Pick a crosshair color from the palette for use while reloading.", 0, 0},
     {ST_TAB_CROSSHAIR, "Sizes are pixels at 1920 wide and scale with your resolution. A preset is a starting point: every option above stays editable.", NULL, ST_TEXT, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0, ST_ONLY_CUSTOM},
     {ST_TAB_TEAM, "Teammates", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 0},
     {ST_TAB_TEAM, "Enemies", NULL, ST_HEADING, 0.0f, 0.0f, 0.0f, NULL, 0, NULL, 1},
@@ -373,6 +384,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_WEAPONS, "Plasma Style", "cg_plasmastyle", ST_SELECT, 1.0f, 2.0f, 0.0f, stOpts_cg_plasmastyle, 2, "Customize the plasma to either exclude or include a particle trail.", 0},
     {ST_TAB_WEAPONS, "Rocket Style", "cg_rocketstyle", ST_SELECT, 1.0f, 2.0f, 0.0f, stOpts_cg_rocketstyle, 2, "Customize the rocket explosion to either exclude or include a fire plume.", 0},
     {ST_TAB_WEAPONS, "Lightning Style", "cg_lightningstyle", ST_SELECT, 1.0f, 14.0f, 0.0f, stOpts_cg_lightningstyle, 14, "Customize the lightning gun stream effect, including Transparent and the OSP beams.", 0},
+    {ST_TAB_WEAPONS, "Lightning Color", "cg_lightningcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Choose the color of your Lightning Gun beam. Select Reset to restore the original colors.", 0},
     {ST_TAB_WEAPONS, "Lightning Impact", "cg_lightningimpact", ST_BOOL, 0.0f, 1.0f, 1.0f, NULL, 0, "Draw the lightning gun impact effect on surfaces.", 0},
     {ST_TAB_WEAPONS, "Lightning Impact Cap", "cg_lightningimpactcap", ST_RANGE, 0.0f, 768.0f, 32.0f, NULL, 0, "Closer than this distance, the lightning gun's impact shrinks so it doesn't cover your view. 0 keeps it full size.", 0},
     {ST_TAB_WEAPONS, "Lightning Sway", "cg_truelightning", ST_RANGE, 0.0f, 1.0f, 0.1f, NULL, 0, "Control the amount your lightninggun stream visually bends.", 0},
@@ -434,7 +446,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_VIDEO, "Scene Intensity", "r_bloomsceneintensity", ST_RANGE, 0.0f, 10.0f, 0.1f, NULL, 0, "The higher the scene intensity, the brighter the non-bloomed world is.", 1},
     {ST_TAB_VIDEO, "Low Latency", "r_lowlatency", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_r_lowlatency, 3, "Lowers input lag. On uses NVIDIA Reflex or AMD Anti-Lag 2 when the driver has them, otherwise the game waits for the card before reading input. Boost also asks the card for its highest clocks.", 1},
 #ifdef _WIN32
-    {ST_TAB_VIDEO, "Reflex 2", "r_lateturn", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Quake Zero updates your view with the latest mouse input just before sending each frame to the GPU. This works on any GPU and leaves shooting and movement unchanged.", 1},
+    {ST_TAB_VIDEO, "Reflex 2", "r_lateturn", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Quake Zero updates your view with the latest mouse input just before sending each frame to the GPU. This works on any GPU and leaves shooting and movement unchanged. Between us, it's still Reflex 1. We made a few improvements and thought the 2 looked good on it.", 1},
 #endif
     {ST_TAB_VIDEO, "Latency Stats (Vulkan)", "r_latencystats", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Display the latency measured by the NVIDIA driver at the top of the screen.", 1},
     {ST_TAB_VIDEO, "Max Queued Frames", "r_maxqueuedframes", ST_SELECT, 0.0f, 2.0f, 0.0f, stOpts_r_maxqueuedframes, 3, "Frames the graphics card may have queued. Fewer frames lower the input lag and can cost FPS.", 1},
@@ -458,11 +470,14 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_SOUND, "Announcer Volume", "s_announcervolume", ST_RANGE, 0.0f, 1.0f, 0.1f, NULL, 0, "Adjust the volume of the announcer voice overs.", 0},
     {ST_TAB_SOUND, "Voice Volume", "s_voicevolume", ST_RANGE, 0.0f, 1.0f, 0.1f, NULL, 0, "Adjust the volume of the voice chat.", 0},
     {ST_TAB_SOUND, "Kill Beep Volume", "s_killbeepvolume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Volume of the kill beep.", 0},
+    {ST_TAB_SOUND, "Own Jump Volume", "s_ownjumpvolume", ST_RANGE, 0.0f, 1.0f, 0.1f, NULL, 0, "Adjust the volume of your jumps without changing how other players sound.", 0},
+    {ST_TAB_SOUND, "Own Pain Volume", "s_ownpainvolume", ST_RANGE, 0.0f, 1.0f, 0.1f, NULL, 0, "Adjust the volume of your pain and landing sounds without affecting other players' sounds.", 0},
     {ST_TAB_SOUND, "Hit Beep Volume", "s_hitbeepvolume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Adjust the volume of the beep when you land a hit.", 0},
     {ST_TAB_SOUND, "Damage Sound Volume", "s_damagesoundvolume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Adjust the volume of the sound when you take damage.", 0},
     {ST_TAB_SOUND, "Server Sounds Volume", "s_playsoundvolume", ST_RANGE, 0.0f, 2.0f, 0.1f, NULL, 0, "Volume of the sounds a server plays on its own, like a plugin's. 0 turns them off.", 0},
     {ST_TAB_SOUND, "Mute in Background", "s_mutebackground", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Silence the game while another window is in front or the game is minimized.", 0},
-    {ST_TAB_SOUND, "Announcer Voice", "cg_announcer", ST_SELECT, 1.0f, 4.0f, 0.0f, stOpts_cg_announcer, 4, "The announcer's voice. Classic is the old Quake Live voice; lines it never had stay silent.", 1},
+    {ST_TAB_SOUND, "Pause Music While Playing", "cl_pauseMusic", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Pause Spotify, YouTube, and other media players when a match starts. Playback resumes when the match ends, you start spectating, or you disconnect. In Clan Arena, it also resumes when you die. Windows and Linux only.", 0},
+    {ST_TAB_SOUND, "Announcer Voice", "cg_announcer", ST_SELECT, 1.0f, 5.0f, 0.0f, stOpts_cg_announcer, 5, "Classic uses the original Quake Live voice and skips missing lines. The game downloads the Quake 3 voice pack from the Steam Workshop on first use. Missing lines play in the default voice.", 1},
     {ST_TAB_SOUND, "Ambient Sound", "s_ambient", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play ambient map sounds.", 1},
     {ST_TAB_SOUND, "Hit Beep Style", "cg_hitbeep", ST_SELECT, 0.0f, 10.0f, 0.0f, stOpts_cg_hitbeep, 11, "Sound played when obtaining a hit on an enemy player. Ascending and Descending use the three Quake Live hit beeps; the OSP and QC styles follow the damage of your hits.", 1},
     {ST_TAB_SOUND, "Instant Hit Beep", "cg_predicthitbeep", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play the hit beep as soon as the client predicts a Lightning Gun or Railgun hit, before the server confirms it.", 0},
@@ -474,6 +489,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_SOUND, "Team Chat Beep", "cg_teamchatbeep", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play a chat beep sound when a teamchat message is received.", 1},
     {ST_TAB_SOUND, "Vote Beep", "cg_voteBeep", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play a beep sound when a vote is called and when someone votes.", 1},
     {ST_TAB_SOUND, "Use Sound", "cg_useSound", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play a sound when Use Item is pressed without a holdable item.", 1},
+    {ST_TAB_SOUND, "Own Weapon Sounds", "cg_ownWeaponSounds", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Use custom sounds for your own shots. Place files such as rl.wav, lg.wav and rg.wav in baseqz/sound/own. Other players' shots sound the same.", 0},
     {ST_TAB_SOUND, "Doppler Sound", "s_doppler", ST_BOOL, 0.0f, 0.0f, 0.0f, NULL, 0, "Use doppler sound effects.", 1},
     {ST_TAB_SOUND, "3D Sound (HRTF)", "s_hrtf", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "3D sound for headphones: places sounds in front of you, behind, above and below. Works with any headphones (in-ear, over-ear, open-back). Turn it off for speakers, a soundbar or a home cinema. While it's on, turn off your headset's own virtual surround (7.1).", 1},
     {ST_TAB_SOUND, "End Game Buzzer", "cg_buzzersound", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Play the buzzer sound at the end of the match.", 1},

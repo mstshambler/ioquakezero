@@ -384,6 +384,7 @@
     <ClCompile Include="..\..\code\renderergl1\tr_model.c" />
     <ClCompile Include="..\..\code\renderergl1\tr_model_iqm.c" />
     <ClCompile Include="..\..\code\renderergl1\tr_qlpost.c" />
+    <ClCompile Include="..\..\code\ragdoll\ragdoll_rig.c" />
     <ClCompile Include="..\..\code\renderergl1\tr_scene.c" />
     <ClCompile Include="..\..\code\renderergl1\tr_shade.c" />
     <ClCompile Include="..\..\code\renderergl1\tr_shade_calc.c" />
@@ -403,6 +404,7 @@
     <ClCompile Include="..\..\code\qcommon\q_shared.c" />
     <ClCompile Include="..\..\code\renderercommon\tr_stbtt.c" />
     <ClCompile Include="..\..\code\renderercommon\tr_fontstash.c" />
+    <ClCompile Include="..\..\code\renderercommon\tr_screen.c" />
     <ClCompile Include="..\..\code\renderercommon\tr_font_rtl.c" />
     <ClCompile Include="..\..\code\renderercommon\tr_image_bmp.c" />
     <ClCompile Include="..\..\code\renderercommon\tr_image_jpg.c" />

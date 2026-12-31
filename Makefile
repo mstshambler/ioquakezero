@@ -211,6 +211,8 @@ SDLDIR=$(MOUNT_DIR)/sdl
 SYSDIR=$(MOUNT_DIR)/sys
 GDIR=$(MOUNT_DIR)/game
 CGDIR=$(MOUNT_DIR)/cgame
+RAGDOLLDIR=$(MOUNT_DIR)/ragdoll
+BOX3DDIR=$(MOUNT_DIR)/box3d
 BLIBDIR=$(MOUNT_DIR)/botlib
 NDIR=$(MOUNT_DIR)/null
 UIDIR=$(MOUNT_DIR)/ui
@@ -1288,6 +1290,7 @@ makedirs:
 	@$(MKDIR) $(B)/renderervk
 	@$(MKDIR) $(B)/tools
 	@$(MKDIR) $(B)/$(BASEGAME)/cgame
+	@$(MKDIR) $(B)/box3d
 	@$(MKDIR) $(B)/$(BASEGAME)/game
 	@$(MKDIR) $(B)/$(BASEGAME)/ui
 	@$(MKDIR) $(B)/$(BASEGAME)/qcommon
@@ -1331,6 +1334,8 @@ Q3OBJ = \
   $(B)/client/cl_crosshair.o \
   $(B)/client/cl_demowindow.o \
   $(B)/client/cl_mpeg.o \
+  $(B)/client/cl_music.o \
+  $(B)/client/cl_favorites.o \
   $(B)/client/cl_intro.o \
   $(B)/client/cl_streamer.o \
   $(B)/client/cl_replay.o \
@@ -1475,6 +1480,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_mesh.o \
   $(B)/renderergl2/tr_model.o \
   $(B)/renderergl2/tr_model_iqm.o \
+  $(B)/renderergl2/ragdoll_rig.o \
   $(B)/renderergl2/tr_noise.o \
   $(B)/renderergl2/tr_postprocess.o \
   $(B)/renderergl2/tr_qlpost.o \
@@ -1489,6 +1495,7 @@ Q3R2OBJ = \
   $(B)/renderergl2/tr_world.o \
   \
   $(B)/renderergl2/sdl_gamma.o \
+  $(B)/renderergl2/tr_screen.o \
   $(B)/renderergl2/sdl_glimp.o
 
 Q3R2STRINGOBJ = \
@@ -1544,6 +1551,7 @@ Q3R1OBJ = \
   $(B)/renderergl1/tr_mesh.o \
   $(B)/renderergl1/tr_model.o \
   $(B)/renderergl1/tr_model_iqm.o \
+  $(B)/renderergl1/ragdoll_rig.o \
   $(B)/renderergl1/tr_qlpost.o \
   $(B)/renderergl1/tr_scene.o \
   $(B)/renderergl1/tr_shade.o \
@@ -1567,6 +1575,7 @@ Q3R1OBJ = \
   $(B)/renderergl1/tr_noise.o \
   \
   $(B)/renderergl1/sdl_gamma.o \
+  $(B)/renderergl1/tr_screen.o \
   $(B)/renderergl1/sdl_glimp.o
 
 ifneq ($(USE_RENDERER_DLOPEN), 0)
@@ -1592,6 +1601,7 @@ Q3RVKOBJ = \
   $(B)/renderervk/tr_mesh.o \
   $(B)/renderervk/tr_model.o \
   $(B)/renderervk/tr_model_iqm.o \
+  $(B)/renderervk/ragdoll_rig.o \
   $(B)/renderervk/tr_qlpost.o \
   $(B)/renderervk/tr_scene.o \
   $(B)/renderervk/tr_shade.o \
@@ -1618,6 +1628,7 @@ Q3RVKOBJ = \
   $(B)/renderervk/tr_dxgi.o \
   \
   $(B)/renderervk/sdl_gamma.o \
+  $(B)/renderervk/tr_screen.o \
   $(B)/renderervk/sdl_glimp.o
 
 ifneq ($(USE_RENDERER_DLOPEN), 0)
@@ -2088,6 +2099,8 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_marks.o \
   $(B)/$(BASEGAME)/cgame/cg_particles.o \
   $(B)/$(BASEGAME)/cgame/cg_players.o \
+  $(B)/$(BASEGAME)/cgame/cg_ragdoll.o \
+  $(B)/$(BASEGAME)/cgame/ragdoll_rig.o \
   $(B)/$(BASEGAME)/cgame/cg_playerstate.o \
   $(B)/$(BASEGAME)/cgame/cg_predict.o \
   $(B)/$(BASEGAME)/cgame/cg_scoreboard.o \
@@ -2103,11 +2116,14 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/qcommon/q_math.o \
   $(B)/$(BASEGAME)/qcommon/q_shared.o
 
+BOX3D_SRC = $(notdir $(wildcard $(BOX3DDIR)/src/*.c))
+BOX3DOBJ = $(addprefix $(B)/box3d/,$(BOX3D_SRC:.c=.o))
+
 Q3CGOBJ = $(Q3CGOBJ_) $(B)/$(BASEGAME)/cgame/cg_syscalls.o
 
-$(B)/$(BASEGAME)/cgame$(SHLIBNAME): $(Q3CGOBJ)
+$(B)/$(BASEGAME)/cgame$(SHLIBNAME): $(Q3CGOBJ) $(BOX3DOBJ)
 	$(echo_cmd) "LD $@"
-	$(Q)$(CC) $(CFLAGS) $(SHLIBLDFLAGS) -o $@ $(Q3CGOBJ)
+	$(Q)$(CC) $(CFLAGS) $(SHLIBLDFLAGS) -o $@ $(Q3CGOBJ) $(BOX3DOBJ) $(THREAD_LIBS)
 
 Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_main.o \
@@ -2343,6 +2359,22 @@ ifeq ($(USE_GIT),1)
   $(B)/client/common.o : .git
 endif
 
+$(B)/box3d/%.o: $(BOX3DDIR)/src/%.c
+	$(echo_cmd) "BOX3D_CC $<"
+	$(Q)$(CC) $(SHLIBCFLAGS) $(CFLAGS) $(OPTIMIZEVM) -I$(BOX3DDIR)/include -I$(BOX3DDIR)/src -DBOX3D_DISABLE_AVX2 -std=gnu17 -fno-fast-math -ffp-contract=off -w -o $@ -c $<
+
+$(B)/$(BASEGAME)/cgame/ragdoll_rig.o: $(RAGDOLLDIR)/ragdoll_rig.c
+	$(DO_CGAME_CC)
+
+$(B)/renderergl2/ragdoll_rig.o: $(RAGDOLLDIR)/ragdoll_rig.c
+	$(DO_REF_CC)
+
+$(B)/renderergl1/ragdoll_rig.o: $(RAGDOLLDIR)/ragdoll_rig.c
+	$(DO_REF1_CC)
+
+$(B)/renderervk/ragdoll_rig.o: $(RAGDOLLDIR)/ragdoll_rig.c
+	$(DO_REFVK_CC)
+
 $(B)/$(BASEGAME)/cgame/bg_%.o: $(GDIR)/bg_%.c
 	$(DO_CGAME_CC)
 
@@ -2372,6 +2404,7 @@ $(B)/$(CLIENTBIN)-config.json: $(WEBDIR)/client-config.json
 OBJ = $(Q3OBJ) $(Q3R2OBJ) $(Q3R1OBJ) $(Q3RVKOBJ) $(JPGOBJ) \
   $(Q3GOBJ) $(Q3CGOBJ) $(Q3UIOBJ)
 STRINGOBJ = $(Q3R2STRINGOBJ)
+OBJ += $(BOX3DOBJ)
 
 copyfiles: release
 	@if [ ! -d $(COPYDIR)/$(BASEGAME) ]; then echo "You need to set COPYDIR to where your Quake Live data is!"; fi
