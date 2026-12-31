@@ -436,13 +436,24 @@ typedef struct {
 } sysThreadStart_t;
 
 static DWORD WINAPI Sys_ThreadEntry(LPVOID parameter) {
-    sysThreadStart_t* start = (sysThreadStart_t*)parameter;
+    sysThreadStart_t start = *(sysThreadStart_t*)parameter;
 
-    start->function(start->argument);
+    free(parameter);
+    start.function(start.argument);
     return 0;
 }
 
-qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes) {
+qboolean Sys_HttpComplete(void* request, int total) {
+    DWORD length = 0, size = sizeof(length);
+
+    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                             &length, &size, WINHTTP_NO_HEADER_INDEX)) {
+        return qtrue;
+    }
+    return length == (DWORD)total ? qtrue : qfalse;
+}
+
+qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes, char* moved, int movedSize) {
     wchar_t wideUrl[2048];
     wchar_t host[256];
     wchar_t path[1536];
@@ -512,8 +523,17 @@ qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes) {
     }
 
     if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX) ||
-        status != 200) {
+                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX)) {
+        goto done;
+    }
+    if (status != 200) {
+        statusSize = sizeof(wideUrl);
+        if (status >= 300 && status < 400 &&
+            WinHttpQueryHeaders(request, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, wideUrl, &statusSize,
+                                WINHTTP_NO_HEADER_INDEX) &&
+            !WideCharToMultiByte(CP_UTF8, 0, wideUrl, -1, moved, movedSize, NULL, NULL)) {
+            moved[0] = '\0';
+        }
         goto done;
     }
 
@@ -547,7 +567,7 @@ qboolean Sys_WebFetch(const char* url, const char* ospath, int maxBytes) {
         }
     }
 
-    ok = total > 0 ? qtrue : qfalse;
+    ok = total > 0 && Sys_HttpComplete(request, total) ? qtrue : qfalse;
 
 done:
     if (out) {
@@ -762,20 +782,21 @@ int Sys_PipeClose(void* pipe) {
 }
 
 void* Sys_ThreadCreate(void (*function)(void*), void* argument) {
-    static sysThreadStart_t starts[16];
-    static int next;
+    sysThreadStart_t* start = (sysThreadStart_t*)malloc(sizeof(*start));
     HANDLE handle;
     DWORD id;
-    sysThreadStart_t* start;
 
-    if (next >= (int)ARRAY_LEN(starts)) {
+    if (!start) {
         return NULL;
     }
-    start = &starts[next++];
     start->function = function;
     start->argument = argument;
 
     handle = CreateThread(NULL, 0, Sys_ThreadEntry, start, 0, &id);
+    if (!handle) {
+        free(start);
+        return NULL;
+    }
     return (void*)handle;
 }
 

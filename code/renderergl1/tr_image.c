@@ -21,7 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 #include "tr_local.h"
 #include "../renderercommon/tr_image_blur.h"
-#include "../renderercommon/tr_image_edge.h"
+#include "../renderercommon/tr_image_crosshair.h"
 #include "../renderercommon/tr_image_icon.h"
 
 static byte	s_intensitytable[256];
@@ -408,7 +408,7 @@ static void R_MipMapUI( byte *out, const byte *in, int width, int height ) {
 
 static void R_MipMap( byte *out, byte *in, int width, int height ) {
 	int		i, j;
-	int		row;
+	int		row, skip;
 
 	if ( in == NULL )
 		return;
@@ -423,6 +423,7 @@ static void R_MipMap( byte *out, byte *in, int width, int height ) {
 	}
 
 	row = width * 4;
+	skip = row + ( width & 1 ) * 4;
 	width >>= 1;
 	height >>= 1;
 
@@ -437,7 +438,7 @@ static void R_MipMap( byte *out, byte *in, int width, int height ) {
 		return;
 	}
 
-	for (i=0 ; i<height ; i++, in+=row) {
+	for (i=0 ; i<height ; i++, in+=skip) {
 		for (j=0 ; j<width ; j++, out+=4, in+=8) {
 			out[0] = (in[0] + in[4] + in[row+0] + in[row+4])>>2;
 			out[1] = (in[1] + in[5] + in[row+1] + in[row+5])>>2;
@@ -1311,6 +1312,18 @@ static void R_PrefetchRecord( void ) {
 	r_lastImageName[0] = '\0';
 }
 
+void R_PrefetchDrop( void ) {
+	while ( r_prefetchTaken < r_prefetchNext ) {
+		prefetchEntry_t *entry = &r_prefetch[r_prefetchTaken];
+
+		while ( entry->state == PF_WORKING ) {
+			ri.ThreadYield();
+		}
+		R_PrefetchRelease( entry );
+	}
+	r_prefetchOn = qfalse;
+}
+
 void R_PrefetchFinish( void ) {
 	char	fileName[MAX_QPATH];
 	char	*text;
@@ -1322,18 +1335,7 @@ void R_PrefetchFinish( void ) {
 			r_prefetchHits, r_prefetchMisses, r_prefetchCount, r_prefetchWaitUs / 1000000.0f );
 	}
 
-	while ( r_prefetchTaken < r_prefetchNext ) {
-		prefetchEntry_t *entry = &r_prefetch[r_prefetchTaken];
-
-		while ( entry->state == PF_WORKING ) {
-			ri.ThreadYield();
-		}
-		R_PrefetchRelease( entry );
-		if ( r_prefetch[r_prefetchTaken].state != PF_EMPTY ) {
-			r_prefetchTaken++;
-		}
-	}
-	r_prefetchOn = qfalse;
+	R_PrefetchDrop();
 
 	if ( !r_loadedCount || !r_prefetchList[0] || !r_prefetchTextures || !r_prefetchTextures->integer ) {
 		return;
@@ -1418,8 +1420,8 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 		R_GreyImage( pic, width, height );
 		r_lastImageName[0] = '\0';
 	}
-	if ( !Q_stricmpn( name, "gfx/2d/crosshair11", 18 ) ) {
-		R_SpreadEdgeColor( pic, width, height );
+	if ( R_RoundCrosshair( name, &pic, &width, &height ) ) {
+		flags = ( flags & ~IMGFLAG_PICMIP ) | IMGFLAG_UI | IMGFLAG_MIPMAP | IMGFLAG_NOSCALE | IMGFLAG_NO_COMPRESSION;
 	}
 	if ( r_hdIcons->integer && !blur && R_IsIcon( name ) && R_SharpenIcon( &pic, &width, &height ) ) {
 		flags = ( flags & ~IMGFLAG_PICMIP ) | IMGFLAG_UI | IMGFLAG_MIPMAP | IMGFLAG_NOSCALE | IMGFLAG_NO_COMPRESSION;

@@ -225,7 +225,15 @@ static qboolean CG_WeaponColorForced(const clientInfo_t* ci, int* packedColor) {
     if (ci->color1Index != 27 && ci->color2Index != 27) {
         return qfalse;
     }
-    return CG_WeaponColorForcedFor(cg.clientNum, ci, packedColor);
+    if (CG_WeaponColorForcedFor(cg.clientNum, ci, packedColor)) {
+        return qtrue;
+    }
+    if (cg_forceEnemyWeaponColor.integer != 1 || ci == &cgs.clientinfo[cg.clientNum] ||
+        (cgs.gametype >= GT_TEAM && ci->team == cgs.clientinfo[cg.clientNum].team)) {
+        return qfalse;
+    }
+    *packedColor = cg_enemyUpperColor.integer;
+    return qtrue;
 }
 
 static qboolean CG_GetRailColorFloat(clientInfo_t* ci, float* coreColor, byte* ringColor) {
@@ -332,15 +340,19 @@ static void CG_RailTrailCore(clientInfo_t* ci, vec3_t start, vec3_t end) {
 }
 
 void CG_RailFromCenter(int clientNum, vec3_t start) {
-    vec3_t right, up;
+    vec3_t right, up, delta;
+    float side;
 
     if (!cg_railCenter.integer || cg_drawGun.integer || cg.renderingThirdPerson ||
         clientNum != cg.predictedPlayerState.clientNum) {
         return;
     }
     AngleVectors(cg.predictedPlayerState.viewangles, NULL, right, up);
-    VectorMA(start, -4.0f, right, start);
+    VectorSubtract(cg.predictedPlayerState.origin, start, delta);
+    side = DotProduct(delta, right);
+    VectorMA(start, fabs(side) < 128.0f ? side : -4.0f, right, start);
     VectorMA(start, -7.0f, up, start);
+    VectorMA(start, cg_gun_y.value * -0.75f, cg.refdef.viewaxis[1], start);
 }
 
 void CG_RailTrail(clientInfo_t* ci, vec3_t start, vec3_t end) {
@@ -760,14 +772,45 @@ static void CG_GrenadeTrail(centity_t* ent, const weaponInfo_t* wi) {
     CG_RocketTrail(ent, wi);
 }
 
+static const char* const cg_weaponShortNames[] = {
+    "g", "mg", "sg", "gl", "rl", "lg", "rg", "pg", "bfg", "gh", "ng", "pl", "cg", "hmg",
+};
+static sfxHandle_t cg_ownWeaponSound[WP_NUM_WEAPONS][2];
+
+void CG_RegisterOwnWeaponSounds(void) {
+    static const char* const endings[2][2] = {{".wav", ".ogg"}, {"_loop.wav", "_loop.ogg"}};
+    int weapon, loop, i;
+
+    memset(cg_ownWeaponSound, 0, sizeof(cg_ownWeaponSound));
+    if (!cg_ownWeaponSounds.integer) {
+        return;
+    }
+    for (weapon = WP_GAUNTLET; weapon < WP_NUM_WEAPONS; weapon++) {
+        for (loop = 0; loop < 2; loop++) {
+            for (i = 0; i < 2 && !cg_ownWeaponSound[weapon][loop]; i++) {
+                const char* name = va("sound/own/%s%s", cg_weaponShortNames[weapon - WP_GAUNTLET], endings[loop][i]);
+
+                if (trap_FS_FOpenFile(name, NULL, FS_READ) > 0) {
+                    cg_ownWeaponSound[weapon][loop] = trap_S_RegisterSound(name, qfalse);
+                }
+            }
+        }
+    }
+}
+
+static sfxHandle_t CG_WeaponSound(int number, int weapon, int loop, sfxHandle_t original) {
+    if (cg_ownWeaponSounds.integer && number == cg.predictedPlayerState.clientNum &&
+        weapon < WP_NUM_WEAPONS && cg_ownWeaponSound[weapon][loop]) {
+        return cg_ownWeaponSound[weapon][loop];
+    }
+    return original;
+}
+
 int CG_WeaponForShortName(const char* name) {
-    static const char* shortNames[] = {
-        "g", "mg", "sg", "gl", "rl", "lg", "rg", "pg", "bfg", "gh", "ng", "pl", "cg", "hmg",
-    };
     int i;
 
-    for (i = 0; i < (int)ARRAY_LEN(shortNames); i++) {
-        if (!Q_stricmp(name, shortNames[i])) {
+    for (i = 0; i < (int)ARRAY_LEN(cg_weaponShortNames); i++) {
+        if (!Q_stricmp(name, cg_weaponShortNames[i])) {
             return WP_GAUNTLET + i;
         }
     }
@@ -1161,7 +1204,9 @@ static unsigned int CG_LightningColor(void) {
 }
 
 static qboolean CG_OwnCanFire(const playerState_t* ps, int weapon) {
-    return ps->weapon == weapon && ps->stats[STAT_HEALTH] > 0 && ps->pm_type == PM_NORMAL &&
+    qboolean following = ps->pm_type == PM_SPECTATOR && (ps->pm_flags & PMF_FOLLOW);
+
+    return ps->weapon == weapon && ps->stats[STAT_HEALTH] > 0 && (ps->pm_type == PM_NORMAL || following) &&
            ps->ammo[weapon] != 0 && (ps->eFlags & EF_FIRING);
 }
 
@@ -1535,7 +1580,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
             CG_OwnFiringSoundAllowed(cent->currentState.number)) {
             if (VectorCompare(cg.snap->ps.grapplePoint, vec3_origin)) {
                 trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
-                                       weapon->firingSound);
+                                       CG_WeaponSound(cent->currentState.number, weaponNum, 1, weapon->firingSound));
             } else {
                 trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, vec3_origin,
                                        weapon->pullSound);
@@ -1575,7 +1620,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 
         VectorCopy(ci->color1, glow);
         if (ci->color1Index == 27 && cent->currentState.clientNum != cg.clientNum &&
-            CG_WeaponColorForcedFor(cg.clientNum, ci, &forced)) {
+            CG_WeaponColorForced(ci, &forced)) {
             glow[0] = ((forced >> 24) & 0xff) / 255.0f;
             glow[1] = ((forced >> 16) & 0xff) / 255.0f;
             glow[2] = ((forced >> 8) & 0xff) / 255.0f;
@@ -1784,7 +1829,7 @@ void CG_AddViewWeapon(playerState_t* ps) {
             cg.predictedPlayerEntity.pe.lightningFiring = qtrue;
             sfx = weapon->pullSound;
             if (!sfx || VectorCompare(cg.snap->ps.grapplePoint, vec3_origin)) {
-                sfx = weapon->firingSound;
+                sfx = CG_WeaponSound(ps->clientNum, ps->weapon, 1, weapon->firingSound);
             }
         } else {
             sfx = weapon->readySound;
@@ -2241,7 +2286,8 @@ void CG_FireWeapon(centity_t* cent) {
     if (c > 0) {
         c = rand() % c;
         if (weap->flashSound[c]) {
-            trap_S_StartSound(NULL, ent->number, CHAN_WEAPON, weap->flashSound[c]);
+            trap_S_StartSound(NULL, ent->number, CHAN_WEAPON,
+                              CG_WeaponSound(ent->number, ent->weapon, 0, weap->flashSound[c]));
         }
     }
 

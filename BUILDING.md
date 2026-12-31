@@ -42,13 +42,21 @@ msbuild misc\msvc\quakezero.sln /p:Configuration=Release /p:Platform=ARM64 /m
 
 Salida: `build\Release\x64\` o `build\Release\arm64\`.
 
+Las versiones oficiales para Windows se compilan con el siguiente script. En x64, el script aplica el perfil de compilación guardado en `misc\msvc\pgo`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File code\tools\Build-Windows.ps1
+```
+
+Para usar el perfil, necesitas la misma versión del compilador con la que se generó y la letra de unidad `Q:` disponible. Si falta alguno de estos requisitos, el script muestra una advertencia y continúa la compilación sin el perfil.
+
 ## Linux
 
 Dependencias del entorno de compilación Ubuntu 22.04:
 
 ```sh
 sudo apt-get install -y build-essential git zip pkg-config cmake ninja-build nasm \
-  libfreetype-dev libogg-dev libvorbis-dev \
+  libogg-dev libvorbis-dev \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
   libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
   libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
@@ -89,7 +97,7 @@ sh code/tools/build-ffmpeg.sh code/libs/ffmpeg/darwin-arm64 --extra-cflags=-mmac
 Para Apple Silicon:
 
 ```sh
-brew install cmake pkgconf freetype libogg libvorbis
+brew install cmake pkgconf libogg libvorbis
 
 cmake -S code/SDL3 -B build/SDL3 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
@@ -113,6 +121,7 @@ Los workflows [build.yml](.github/workflows/build.yml) y [macos-intel.yml](.gith
 | --- | --- |
 | `code/client`, `code/server`, `code/qcommon` | Motor |
 | `code/cgame`, `code/game`, `code/ui` | Módulos del juego |
+| `code/ragdoll`, `code/box3d` | Física de los cuerpos |
 | `code/renderergl1`, `code/renderergl2`, `code/renderervk` | Renderers |
 | `content/pak01` | Recursos de Quake Zero incluidos en `pak01.pk3` |
 | `misc/msvc` | Solución de Visual Studio |
@@ -165,13 +174,21 @@ msbuild misc\msvc\quakezero.sln /p:Configuration=Release /p:Platform=ARM64 /m
 
 Output: `build\Release\x64\` or `build\Release\arm64\`.
 
+We use the following script for official Windows builds. On x64, it applies the compiler profile stored in `misc\msvc\pgo`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File code\tools\Build-Windows.ps1
+```
+
+The profile requires the same compiler version used to generate it and an available `Q:` drive letter. If either requirement is missing, the script prints a warning and continues the build without the profile.
+
 ### Linux
 
 Dependencies used by the Ubuntu 22.04 build environment:
 
 ```sh
 sudo apt-get install -y build-essential git zip pkg-config cmake ninja-build nasm \
-  libfreetype-dev libogg-dev libvorbis-dev \
+  libogg-dev libvorbis-dev \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
   libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
   libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
@@ -212,7 +229,7 @@ sh code/tools/build-ffmpeg.sh code/libs/ffmpeg/darwin-arm64 --extra-cflags=-mmac
 For Apple Silicon:
 
 ```sh
-brew install cmake pkgconf freetype libogg libvorbis
+brew install cmake pkgconf libogg libvorbis
 
 cmake -S code/SDL3 -B build/SDL3 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
@@ -236,6 +253,7 @@ The [build workflow](.github/workflows/build.yml) and [Intel macOS workflow](.gi
 | --- | --- |
 | `code/client`, `code/server`, `code/qcommon` | Engine |
 | `code/cgame`, `code/game`, `code/ui` | Game modules |
+| `code/ragdoll`, `code/box3d` | Ragdoll physics |
 | `code/renderergl1`, `code/renderergl2`, `code/renderervk` | Renderers |
 | `content/pak01` | Quake Zero assets, packed into `pak01.pk3` |
 | `misc/msvc` | Visual Studio solution |

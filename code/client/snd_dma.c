@@ -62,8 +62,10 @@ cvar_t* s_show;
 cvar_t* s_pvs;
 
 #define MIX_BLOCK 1024
-#define MIX_RESET_TIME 0x40000000
-#define VOICE_IDLE_SAMPLES 16384
+#define MIX_RESET_TIME 0x60000000
+#define VOICE_IDLE_SAMPLES 32768
+#define VIDEO_VOLUME 0.8f
+#define VIDEO_MAX_BOOST 16.0f
 
 static loopSound_t loopSounds[MAX_GENTITIES];
 static int loopList[MAX_GENTITIES];
@@ -71,11 +73,19 @@ static int numLoops;
 static qboolean loopsCleared;
 static hrtfState_t s_channelHrtf[MAX_CHANNELS];
 static mixGain_t s_channelMixed[MAX_CHANNELS];
+static void* s_mixMutex;
+static int s_soundId;
 static channel_t* freelist = NULL;
 
 int s_rawend[MAX_RAW_STREAMS];
-portable_samplepair_t s_rawsamples[MAX_RAW_STREAMS][MAX_RAW_SAMPLES];
+paintSample_t s_rawsamples[MAX_RAW_STREAMS][MAX_RAW_SAMPLES];
 voiceChannel_t s_voiceChannels[MAX_VOICE_CHANNELS];
+static resampleTable_t s_rawTable;
+static resampleTable_t s_voiceTable;
+static resampleStream_t s_rawStreams[MAX_RAW_STREAMS];
+static resampleStream_t s_voiceStreams[MAX_VOICE_CHANNELS];
+static short s_streamIn[RESAMPLE_STREAM_BLOCK * 2];
+static short s_streamOut[RESAMPLE_STREAM_OUT * 2];
 
 void S_Base_SoundInfo(void) {
     Com_Printf("----- Sound Info -----\n");
@@ -107,6 +117,14 @@ void S_Base_SoundList(void) {
     }
     Com_Printf("%i sounds loaded\n", s_numSfx);
     S_DisplayFreeMemory();
+}
+
+static void S_LockChannels(void) {
+    Sys_MutexLock(s_mixMutex);
+}
+
+static void S_UnlockChannels(void) {
+    Sys_MutexUnlock(s_mixMutex);
 }
 
 static void S_ChannelFree(channel_t* v) {
@@ -354,14 +372,14 @@ static void S_HrtfAim(channel_t* ch, hrtfState_t* st, int entnum, vec3_t origin,
     }
 
     if (dist < 1.0f) {
-        VectorSet(st->dir, 1.0f, 0.0f, 0.0f);
+        VectorSet(ch->hrtfDir, 1.0f, 0.0f, 0.0f);
     } else {
-        VectorRotate(source_vec, listener_axis, st->dir);
+        VectorRotate(source_vec, listener_axis, ch->hrtfDir);
     }
-    if (Q_isnan(st->dir[0]) || Q_isnan(st->dir[1]) || Q_isnan(st->dir[2])) {
+    if (Q_isnan(ch->hrtfDir[0]) || Q_isnan(ch->hrtfDir[1]) || Q_isnan(ch->hrtfDir[2])) {
         return;
     }
-    st->gain = 127.0f * (1.0f - dist * SOUND_ATTENUATE);
+    ch->hrtfGain = 127.0f * (1.0f - dist * SOUND_ATTENUATE);
     ch->hrtf = st;
 }
 
@@ -369,6 +387,8 @@ static void S_SpatializeChannel(channel_t* ch, int inwater, qboolean hrtf) {
     vec3_t origin;
 
     if (ch->entnum == listener_number && !inwater) {
+        ch->leftvol = ch->rightvol = ch->ownvol;
+        ch->hrtf = NULL;
         return;
     }
 
@@ -468,10 +488,10 @@ static void S_Base_StartSoundEx(vec3_t origin, int entityNum, int entchannel, sf
 
     hrtf = S_HrtfActive();
 
-    SNDDMA_Lock();
+    S_LockChannels();
     ch = S_PickChannel(entityNum, sfx, time);
     if (!ch) {
-        SNDDMA_Unlock();
+        S_UnlockChannels();
         return;
     }
 
@@ -482,7 +502,8 @@ static void S_Base_StartSoundEx(vec3_t origin, int entityNum, int entchannel, sf
         ch->fixed_origin = qfalse;
     }
 
-    ch->leftvol = ch->rightvol = (int)(volume * 127.0f);
+    ch->leftvol = ch->rightvol = ch->ownvol = (int)(volume * 127.0f);
+    ch->id = ++s_soundId;
     ch->entnum = entityNum;
     ch->thesfx = sfx;
     ch->startSample = START_SAMPLE_IMMEDIATE;
@@ -490,11 +511,9 @@ static void S_Base_StartSoundEx(vec3_t origin, int entityNum, int entchannel, sf
     ch->doppler = qfalse;
     ch->hrtf = NULL;
     ch->mixed = &s_channelMixed[ch - s_channels];
-    ch->mixed->end = -1;
 
-    s_channelHrtf[ch - s_channels].painted = qfalse;
     S_SpatializeChannel(ch, qfalse, hrtf);
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 }
 
 void S_Base_StartSound(vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfxHandle) {
@@ -594,12 +613,13 @@ void S_Base_AddLoopingSound(int entityNum, const vec3_t origin, const vec3_t vel
     }
 
     if (!sfx->soundLength) {
-        Com_Error(ERR_DROP, "%s has length 0", sfx->soundName);
+        return;
     }
+    S_CloseLoop(sfx);
 
     loop = &loopSounds[entityNum];
     if (loop->sfx != sfx || loop->framenum < cls.framecount - 1) {
-        loop->hrtf.painted = qfalse;
+        loop->id = ++s_soundId;
     }
     VectorCopy(origin, loop->origin);
     VectorCopy(velocity, loop->velocity);
@@ -658,6 +678,7 @@ static void S_AddLoopSounds(qboolean hrtf) {
             }
 
             ch = &loop_channels[numLoopChannels];
+            ch->id = loop->id;
             ch->leftvol = left;
             ch->rightvol = right;
             ch->thesfx = loop->sfx;
@@ -709,6 +730,7 @@ static void S_AddLoopSounds(qboolean hrtf) {
             right_total = 255;
         }
 
+        ch->id = loop->id;
         ch->leftvol = left_total;
         ch->rightvol = right_total;
         ch->thesfx = loop->sfx;
@@ -727,25 +749,45 @@ static void S_AddLoopSounds(qboolean hrtf) {
 static int S_SoundTime(void) {
     int now;
 
-    SNDDMA_Lock();
+    S_LockChannels();
     now = s_soundtime;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 
     return now;
 }
 
 void S_RestartRawSamples(void) {
-    SNDDMA_Lock();
+    S_LockChannels();
     s_rawend[0] = s_soundtime;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
+}
+
+static int S_StreamBlock(int rate) {
+    return MAX(1, MIN(RESAMPLE_STREAM_BLOCK, (int)((int64_t)(RESAMPLE_STREAM_OUT - 8) * rate / dma.speed)));
+}
+
+static void S_StreamInput(const byte* data, int first, int frames, int width, int channels) {
+    int i, c;
+
+    for (i = 0; i < frames; i++) {
+        for (c = 0; c < 2; c++) {
+            const int at = (first + i) * channels + (channels == 2 ? c : 0);
+
+            if (width == 2) {
+                s_streamIn[i * 2 + c] = ((const short*)data)[at];
+            } else {
+                s_streamIn[i * 2 + c] = channels == 2 ? ((const signed char*)data)[at] * 256 : (data[at] - 128) * 256;
+            }
+        }
+    }
 }
 
 void S_Base_RawSamples(int stream, int samples, int rate, int width, int s_channels, const byte* data, float volume, int entityNum) {
-    int i;
-    int src, dst, end, now;
-    float scale;
-    int intVolumeLeft, intVolumeRight;
-    portable_samplepair_t* rawsamples;
+    int i, done, block;
+    int end, now;
+    int leftvol, rightvol;
+    float volumeLeft, volumeRight;
+    paintSample_t* rawsamples;
 
     if (!s_soundStarted || s_soundMuted) {
         return;
@@ -754,86 +796,45 @@ void S_Base_RawSamples(int stream, int samples, int rate, int width, int s_chann
     if ((stream < 0) || (stream >= MAX_RAW_STREAMS)) {
         return;
     }
+    if (!S_SupportedRate(rate) || (s_channels != 1 && s_channels != 2) || (width != 1 && width != 2)) {
+        return;
+    }
 
     rawsamples = s_rawsamples[stream];
 
-    {
-        int leftvol, rightvol;
-
-        if (entityNum >= 0 && entityNum < MAX_GENTITIES) {
-            S_SpatializeOrigin(loopSounds[entityNum].origin, 256, &leftvol, &rightvol);
-        } else {
-            leftvol = rightvol = 256;
-        }
-
-        intVolumeLeft = leftvol * volume * s_volume->value;
-        intVolumeRight = rightvol * volume * s_volume->value;
+    if (entityNum >= 0 && entityNum < MAX_GENTITIES) {
+        S_SpatializeOrigin(loopSounds[entityNum].origin, 256, &leftvol, &rightvol);
+    } else {
+        leftvol = rightvol = 256;
     }
+    volumeLeft = leftvol * volume * s_volume->value;
+    volumeRight = rightvol * volume * s_volume->value;
 
     now = S_SoundTime();
     end = s_rawend[stream];
     if (end < now) {
         Com_DPrintf("S_Base_RawSamples: resetting minimum: %i < %i\n", end, now);
         end = now;
+        S_ResampleReset(&s_rawStreams[stream]);
     }
 
-    scale = (float)rate / dma.speed;
+    for (done = 0; done < samples; done += block) {
+        int n;
 
-    if (s_channels == 2 && width == 2) {
-        if (scale == 1.0) {
-            for (i = 0; i < samples; i++) {
-                dst = end++ & (MAX_RAW_SAMPLES - 1);
-                rawsamples[dst].left = ((short*)data)[i * 2] * intVolumeLeft;
-                rawsamples[dst].right = ((short*)data)[i * 2 + 1] * intVolumeRight;
-            }
-        } else {
-            for (i = 0;; i++) {
-                src = i * scale;
-                if (src >= samples)
-                    break;
-                dst = end++ & (MAX_RAW_SAMPLES - 1);
-                rawsamples[dst].left = ((short*)data)[src * 2] * intVolumeLeft;
-                rawsamples[dst].right = ((short*)data)[src * 2 + 1] * intVolumeRight;
-            }
-        }
-    } else if (s_channels == 1 && width == 2) {
-        for (i = 0;; i++) {
-            src = i * scale;
-            if (src >= samples)
-                break;
-            dst = end++ & (MAX_RAW_SAMPLES - 1);
-            rawsamples[dst].left = ((short*)data)[src] * intVolumeLeft;
-            rawsamples[dst].right = ((short*)data)[src] * intVolumeRight;
-        }
-    } else if (s_channels == 2 && width == 1) {
-        intVolumeLeft *= 256;
-        intVolumeRight *= 256;
+        block = MIN(samples - done, S_StreamBlock(rate));
+        S_StreamInput(data, done, block, width, s_channels);
+        n = S_ResampleStream(&s_rawStreams[stream], &s_rawTable, rate, s_streamIn, block, s_streamOut);
+        for (i = 0; i < n; i++) {
+            const int dst = end++ & (MAX_RAW_SAMPLES - 1);
 
-        for (i = 0;; i++) {
-            src = i * scale;
-            if (src >= samples)
-                break;
-            dst = end++ & (MAX_RAW_SAMPLES - 1);
-            rawsamples[dst].left = ((char*)data)[src * 2] * intVolumeLeft;
-            rawsamples[dst].right = ((char*)data)[src * 2 + 1] * intVolumeRight;
-        }
-    } else if (s_channels == 1 && width == 1) {
-        intVolumeLeft *= 256;
-        intVolumeRight *= 256;
-
-        for (i = 0;; i++) {
-            src = i * scale;
-            if (src >= samples)
-                break;
-            dst = end++ & (MAX_RAW_SAMPLES - 1);
-            rawsamples[dst].left = (((byte*)data)[src] - 128) * intVolumeLeft;
-            rawsamples[dst].right = (((byte*)data)[src] - 128) * intVolumeRight;
+            rawsamples[dst].left = s_streamOut[i * 2] * volumeLeft;
+            rawsamples[dst].right = s_streamOut[i * 2 + 1] * volumeRight;
         }
     }
 
-    SNDDMA_Lock();
+    S_LockChannels();
     s_rawend[stream] = end;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 
     if (end > now + MAX_RAW_SAMPLES) {
         Com_DPrintf("S_Base_RawSamples: overflowed %i > %i\n", end, now);
@@ -842,11 +843,17 @@ void S_Base_RawSamples(int stream, int samples, int rate, int width, int s_chann
 
 void S_Base_VoiceSamples(int client, int samples, int rate, const short* data, float volume) {
     voiceChannel_t* ch;
-    float scale;
     int buffered;
     int count;
+    int done;
+    int block;
     int num;
+    int now;
     int i;
+
+    if (!S_SupportedRate(rate) || samples < 1) {
+        return;
+    }
 
     for (num = 0; num < MAX_VOICE_CHANNELS; num++) {
         if (s_voiceChannels[num].client == client) {
@@ -854,8 +861,9 @@ void S_Base_VoiceSamples(int client, int samples, int rate, const short* data, f
         }
     }
     if (num == MAX_VOICE_CHANNELS) {
+        now = S_SoundTime();
         for (num = 0; num < MAX_VOICE_CHANNELS; num++) {
-            if (s_soundtime - s_voiceChannels[num].end >= VOICE_IDLE_SAMPLES) {
+            if (now - s_voiceChannels[num].end >= VOICE_IDLE_SAMPLES) {
                 s_voiceChannels[num].client = client;
                 Com_DPrintf("client %d: using voice %d\n", client, num);
                 break;
@@ -867,42 +875,43 @@ void S_Base_VoiceSamples(int client, int samples, int rate, const short* data, f
         }
     }
     ch = &s_voiceChannels[num];
-    ch->volume = volume;
 
-    SNDDMA_Lock();
+    S_LockChannels();
+    ch->volume = volume;
     if (ch->end <= ch->start) {
         ch->start = (int)((double)s_voiceStep->value * dma.speed) + s_soundtime;
         ch->end = ch->start;
+        S_ResampleReset(&s_voiceStreams[num]);
     }
     buffered = ch->end - ch->start;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 
     if (buffered > 0) {
         Com_DPrintf("voice channel %d: %d samples already in buffer\n", num, buffered);
     }
 
-    scale = (float)rate / dma.speed;
-    count = (int)(samples / scale);
-    if (count > MAX_VOICE_SAMPLES - buffered) {
-        Com_DPrintf("voice channel %d: overflow %d voice samples with room for only %d\n", num, count,
-                    MAX_VOICE_SAMPLES - buffered);
-        count = MAX_VOICE_SAMPLES - buffered;
+    count = 0;
+    for (done = 0; done < samples; done += block) {
+        int n;
+
+        block = MIN(samples - done, S_StreamBlock(rate));
+        S_StreamInput((const byte*)data, done, block, 2, 1);
+        n = S_ResampleStream(&s_voiceStreams[num], &s_voiceTable, rate, s_streamIn, block, s_streamOut);
+        if (n > MAX_VOICE_SAMPLES - buffered - count) {
+            Com_DPrintf("voice channel %d: overflow %d voice samples with room for only %d\n", num, n,
+                        MAX_VOICE_SAMPLES - buffered - count);
+            n = MAX_VOICE_SAMPLES - buffered - count;
+        }
+        for (i = 0; i < n; i++) {
+            ch->samples[(ch->end + count + i) & (MAX_VOICE_SAMPLES - 1)] = s_streamOut[i * 2];
+        }
+        count += n;
     }
     Com_DPrintf("voice channel %d: add %d samples to voice buffer\n", num, count);
 
-    for (i = 0; i < count; i++) {
-        int src = (int)(i * scale);
-
-        if (src >= samples) {
-            count = i;
-            break;
-        }
-        ch->samples[(ch->end + i) & (MAX_VOICE_SAMPLES - 1)] = data[src];
-    }
-
-    SNDDMA_Lock();
+    S_LockChannels();
     ch->end += count;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 }
 
 void S_Base_UpdateEntityPosition(int entityNum, const vec3_t origin) {
@@ -923,7 +932,7 @@ void S_Base_Respatialize(int entityNum, const vec3_t head, vec3_t axis[3], int i
 
     hrtf = S_HrtfActive();
 
-    SNDDMA_Lock();
+    S_LockChannels();
     listener_number = entityNum;
     VectorCopy(head, listener_origin);
     VectorCopy(axis[0], listener_axis[0]);
@@ -939,7 +948,7 @@ void S_Base_Respatialize(int entityNum, const vec3_t head, vec3_t axis[3], int i
 
     S_AddLoopSounds(hrtf);
     loopsCleared = qfalse;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 }
 
 static void S_ScanChannelStarts(void) {
@@ -949,7 +958,7 @@ static void S_ScanChannelStarts(void) {
     ch = s_channels;
 
     for (i = 0; i < MAX_CHANNELS; i++, ch++) {
-        if (!ch->thesfx) {
+        if (!ch->thesfx || ch->thesfx->loading) {
             continue;
         }
         if (ch->startSample == START_SAMPLE_IMMEDIATE) {
@@ -963,13 +972,24 @@ static void S_ScanChannelStarts(void) {
     }
 }
 
-static void S_MixNext(byte* out, int frames) {
-    S_ScanChannelStarts();
-    S_PaintChannels(out, s_paintedtime + frames);
-    s_soundtime = s_paintedtime;
+static void S_MixNext(float* out, int frames) {
+    while (frames > 0) {
+        const int count = MIN(frames, PAINTBUFFER_SIZE);
+
+        S_LockChannels();
+        S_ScanChannelStarts();
+        S_PaintStreams(count);
+        S_TakeChannels();
+        s_soundtime = s_paintedtime + count;
+        S_UnlockChannels();
+
+        S_PaintChannels(out, count);
+        out += count * dma.channels;
+        frames -= count;
+    }
 }
 
-qboolean S_MixSound(byte* out, int frames) {
+qboolean S_MixSound(float* out, int frames) {
     if (!s_soundStarted || s_soundMuted || s_videoMixing) {
         return qfalse;
     }
@@ -978,22 +998,29 @@ qboolean S_MixSound(byte* out, int frames) {
 }
 
 static void S_MixVideoSound(void) {
-    byte mix[MIX_BLOCK * 4];
+    float mix[MIX_BLOCK * 2];
+    short pcm[MIX_BLOCK * 2];
     float fps = MIN(cl_videoFrameRate->value, 1000.0f);
     float samples = MAX(dma.speed / fps, 1.0f) + clc.aviSoundFrameRemainder;
-    int frameSize = dma.channels * (dma.samplebits / 8);
+    float boost = s_volume->value > 0.0f ? MIN(VIDEO_VOLUME / s_volume->value, VIDEO_MAX_BOOST) : 1.0f;
     int left = (int)samples;
 
     clc.aviSoundFrameRemainder = samples - left;
     while (left > 0) {
-        int frames = MIN(left, (int)sizeof(mix) / frameSize);
+        int frames = MIN(left, MIX_BLOCK);
+        int i;
 
         SNDDMA_Lock();
         S_MixNext(mix, frames);
         SNDDMA_Unlock();
 
-        CL_WriteAVIAudioFrame(mix, frames * frameSize);
-        SNDDMA_PlayRecorded(mix, frames * frameSize);
+        for (i = 0; i < frames * dma.channels; i++) {
+            float v = floorf(mix[i] * boost * 32768.0f + 0.5f);
+
+            pcm[i] = (short)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+        }
+        CL_WriteAVIAudioFrame((const byte*)pcm, frames * dma.channels * (int)sizeof(short));
+        SNDDMA_PlayRecorded(mix, frames);
         left -= frames;
     }
 }
@@ -1020,7 +1047,7 @@ void S_Base_Update(void) {
         Com_Printf("----(%i)---- painted: %i\n", total, s_paintedtime);
     }
 
-    if (s_paintedtime > MIX_RESET_TIME) {
+    if (S_SoundTime() > MIX_RESET_TIME) {
         S_Base_StopAllSounds();
         SNDDMA_Lock();
         s_soundtime = 0;
@@ -1029,9 +1056,9 @@ void S_Base_Update(void) {
     }
 
     if (loopsCleared) {
-        SNDDMA_Lock();
+        S_LockChannels();
         numLoopChannels = 0;
-        SNDDMA_Unlock();
+        S_UnlockChannels();
         loopsCleared = qfalse;
     }
 
@@ -1053,9 +1080,9 @@ void S_Base_StopBackgroundTrack(void) {
         return;
     S_CodecCloseStream(s_backgroundStream);
     s_backgroundStream = NULL;
-    SNDDMA_Lock();
+    S_LockChannels();
     s_rawend[0] = 0;
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 }
 
 static void S_OpenBackgroundStream(const char* filename) {
@@ -1068,6 +1095,13 @@ static void S_OpenBackgroundStream(const char* filename) {
     if (!s_backgroundStream) {
         Com_Printf(S_COLOR_YELLOW "WARNING: couldn't open music file %s\n", filename);
         return;
+    }
+    if (!S_SupportedRate(s_backgroundStream->info.rate) ||
+        (s_backgroundStream->info.channels != 1 && s_backgroundStream->info.channels != 2) ||
+        (s_backgroundStream->info.width != 1 && s_backgroundStream->info.width != 2)) {
+        Com_Printf(S_COLOR_YELLOW "WARNING: unsupported music format in %s\n", filename);
+        S_CodecCloseStream(s_backgroundStream);
+        s_backgroundStream = NULL;
     }
 }
 
@@ -1113,9 +1147,9 @@ void S_UpdateBackgroundTrack(void) {
         return;
     }
 
-    SNDDMA_Lock();
+    S_LockChannels();
     s_rawend[0] = MAX(s_rawend[0], s_soundtime);
-    SNDDMA_Unlock();
+    S_UnlockChannels();
 
     while (s_rawend[0] < (now = S_SoundTime()) + MAX_RAW_SAMPLES) {
         bufferSamples = MAX_RAW_SAMPLES - (s_rawend[0] - now);
@@ -1242,6 +1276,13 @@ qboolean S_Base_Init(soundInterface_t* si) {
     qboolean r;
 
     if (!si) {
+        return qfalse;
+    }
+
+    if (!s_mixMutex) {
+        s_mixMutex = Sys_MutexCreate();
+    }
+    if (!s_mixMutex) {
         return qfalse;
     }
 

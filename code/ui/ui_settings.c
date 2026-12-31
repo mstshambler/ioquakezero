@@ -35,6 +35,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/crosshair.h"
 
 #define ST_NUM_CVARS ((int)ARRAY_LEN(stCvars))
+#define ST_READ_MSEC 50
 
 #define ST_MAX_AUDIO_DEVICES 32
 static stOption_t stAudioOptions[ST_MAX_AUDIO_DEVICES + 1];
@@ -63,9 +64,39 @@ static void ST_BuildAudioDevices(void) {
     }
 }
 
+#define ST_MAX_REFRESH 32
+static stOption_t stRefreshOptions[ST_MAX_REFRESH + 1];
+static char stRefreshText[ST_MAX_REFRESH][2][8];
+static int stRefreshCount;
+
+static void ST_BuildRefreshRates(void) {
+    char list[MAX_CVAR_VALUE_STRING];
+    char* p = list;
+
+    stRefreshOptions[0] = stOpts_r_displayrefresh[0];
+    stRefreshCount = 1;
+    trap_Cvar_VariableStringBuffer("r_availableRefresh", list, sizeof(list));
+    while (stRefreshCount <= ST_MAX_REFRESH) {
+        int rate = atoi(COM_ParseExt(&p, qfalse));
+        char(*text)[8] = stRefreshText[stRefreshCount - 1];
+
+        if (rate <= 0) {
+            break;
+        }
+        Com_sprintf(text[0], sizeof(text[0]), "%dhz", rate);
+        Com_sprintf(text[1], sizeof(text[1]), "%d", rate);
+        stRefreshOptions[stRefreshCount].label = text[0];
+        stRefreshOptions[stRefreshCount].value = text[1];
+        stRefreshCount++;
+    }
+}
+
 static const stOption_t* ST_Options(const stCvar_t* cv) {
     if (cv->widget == ST_AUDIODEVICE) {
         return stAudioOptions;
+    }
+    if (cv->options == stOpts_r_displayrefresh && stRefreshCount > 1) {
+        return stRefreshOptions;
     }
     return cv->options;
 }
@@ -201,6 +232,7 @@ static struct {
     int mineCount;
     int minePick;
     int mineWait;
+    int readTime;
 } st;
 
 static const vec4_t strBlack80 = {0.0f, 0.0f, 0.0f, 0.8f};
@@ -247,26 +279,35 @@ static const vec4_t strMenuThumb = SM_RGB(17, 17, 17);
 #define ST_MINE_TILE SM_Len(88.0f)
 #define ST_MINE_NAME SM_Len(22.0f)
 
-static void ST_ReadBind(int i) {
-    const char* command = stCvars[i].cvar;
-    int count = 0;
-    int k;
+static void ST_ReadBinds(int only) {
+    int i, k;
 
-    st.values[i][0] = '\0';
+    for (i = 0; i < ST_NUM_CVARS; i++) {
+        if (stCvars[i].widget == ST_BIND && stCvars[i].cvar && (only < 0 || i == only)) {
+            st.values[i][0] = '\0';
+        }
+    }
     for (k = 0; k < K_LAST_KEY; k++) {
         char buf[MAX_STRING_CHARS];
         char name[32];
 
         trap_Key_GetBindingBuf(k, buf, sizeof(buf));
-        if (!buf[0] || Q_stricmp(buf, command)) {
+        if (!buf[0]) {
             continue;
         }
-        trap_Key_KeynumToStringBuf(k, name, sizeof(name));
-        if (count) {
-            Q_strcat(st.values[i], sizeof(st.values[i]), "\n");
+        name[0] = '\0';
+        for (i = 0; i < ST_NUM_CVARS; i++) {
+            if (stCvars[i].widget != ST_BIND || !stCvars[i].cvar || (only >= 0 && i != only) || Q_stricmp(buf, stCvars[i].cvar)) {
+                continue;
+            }
+            if (!name[0]) {
+                trap_Key_KeynumToStringBuf(k, name, sizeof(name));
+            }
+            if (st.values[i][0]) {
+                Q_strcat(st.values[i], sizeof(st.values[i]), "\n");
+            }
+            Q_strcat(st.values[i], sizeof(st.values[i]), name);
         }
-        Q_strcat(st.values[i], sizeof(st.values[i]), name);
-        count++;
     }
 }
 
@@ -275,7 +316,7 @@ static void ST_Read(int i) {
         return;
     }
     if (stCvars[i].widget == ST_BIND) {
-        ST_ReadBind(i);
+        ST_ReadBinds(i);
         return;
     }
     trap_Cvar_LatchedVariableStringBuffer(stCvars[i].cvar, st.values[i], sizeof(st.values[i]));
@@ -292,8 +333,12 @@ static void ST_ReadAll(void) {
     int i;
 
     for (i = 0; i < ST_NUM_CVARS; i++) {
-        ST_Read(i);
+        if (stCvars[i].widget != ST_BIND) {
+            ST_Read(i);
+        }
     }
+    ST_ReadBinds(-1);
+    st.readTime = trap_Milliseconds();
 }
 
 typedef struct {
@@ -381,6 +426,7 @@ static void ST_ApplyCrosshairPreset(int index) {
 }
 
 static void ST_Set(int i, const char* value) {
+    st.readTime -= ST_READ_MSEC;
     if (stCvars[i].cvar) {
         trap_Cvar_Set(stCvars[i].cvar, value);
     }
@@ -497,6 +543,17 @@ static void ST_ParseRGB(const char* text, int* rgb) {
     rgb[0] = (value >> 24) & 0xff;
     rgb[1] = (value >> 16) & 0xff;
     rgb[2] = (value >> 8) & 0xff;
+}
+
+static qboolean ST_RowRGB(int i, int* rgb) {
+    const char* text = st.values[i];
+    qboolean beam = !Q_stricmp(stCvars[i].cvar, "cg_lightningcolor");
+
+    if (beam && !Q_stricmpn(text, "0x", 2) && strlen(text) <= 8) {
+        text = va("%sFF", text);
+    }
+    ST_ParseRGB(text, rgb);
+    return !beam || rgb[0] || rgb[1] || rgb[2];
 }
 
 static void ST_SetRGB(int i, const int* rgb) {
@@ -1063,7 +1120,7 @@ static const char* ST_OverlayState(void) {
         return "Off";
     }
     trap_Cvar_VariableStringBuffer("cl_streamerClients", clients, sizeof(clients));
-    return atoi(clients) < 0 ? "Port in use. Choose another port below." : atoi(clients) ? "Connected" : "Ready";
+    return atoi(clients) < 0 ? "This port is in use. Choose another one below." : atoi(clients) ? "Connected" : "Ready";
 }
 
 static const char* ST_OverlayLink(void) {
@@ -1209,7 +1266,14 @@ static void ST_DrawRGB(int i, float x, float y, const smRect_t* clip) {
     vec4_t color;
     float w = ST_ControlW(i), top = y + SM_Len(3.0f), h = SM_Len(38.0f);
 
-    ST_ParseRGB(st.values[i], rgb);
+    if (!ST_RowRGB(i, rgb)) {
+        SM_Fill(x, top, w, h, strInput, clip);
+        SM_Border(x, top, w, h, 5, strSwatchEdge, clip);
+        SM_Text(x + SM_Center(w, SM_Advance(FONT_SANS, 15, "Original", -1)), SM_Baseline(FONT_SANS, 15, top, h),
+                FONT_SANS, 15, strPlaceholder, "Original", -1, qfalse);
+        SM_Hit(x, top, w, h, ST_HIT_RGB, i, clip);
+        return;
+    }
     color[0] = rgb[0] / 255.0f;
     color[1] = rgb[1] / 255.0f;
     color[2] = rgb[2] / 255.0f;
@@ -2238,8 +2302,23 @@ static int ST_OptionCount(int i) {
         case ST_AUDIODEVICE:
             return stAudioDeviceCount;
         default:
+            if (stCvars[i].options == stOpts_r_displayrefresh && stRefreshCount > 1) {
+                return stRefreshCount;
+            }
             return stCvars[i].numOptions;
     }
+}
+
+static void ST_PlayOption(const stCvar_t* cv, int option) {
+    int beep = cv->options == stOpts_cg_killbeep ? atoi(cv->options[option].value) : 0;
+    char volume[16];
+
+    if (beep < 1 || beep > NUM_KILL_BEEPS) {
+        return;
+    }
+    trap_Cvar_VariableStringBuffer("s_killBeepVolume", volume, sizeof(volume));
+    trap_S_StartLocalSoundVolume(trap_S_RegisterSound(bg_killBeepSounds[beep - 1], qfalse), CHAN_LOCAL_SOUND,
+                                 volume[0] ? (float)atof(volume) : 1.0f);
 }
 
 static float ST_MenuWidth(int i) {
@@ -2720,6 +2799,8 @@ static void ST_OpenSelect(int i) {
     if (cv->widget == ST_AUDIODEVICE) {
         ST_BuildAudioDevices();
         ST_Read(i);
+    } else if (cv->options == stOpts_r_displayrefresh) {
+        ST_BuildRefreshRates();
     }
     st.select = i;
     st.selectScroll = 0;
@@ -2924,6 +3005,7 @@ static void ST_Click(void) {
                 ST_Set(st.select, va("%i", index + 1));
             } else {
                 ST_Set(st.select, ST_Options(&stCvars[st.select])[index].value);
+                ST_PlayOption(&stCvars[st.select], index);
             }
             st.select = -1;
             return;
@@ -3037,7 +3119,9 @@ static void ST_Click(void) {
             break;
         case ST_HIT_RGB:
             st.rgb = index;
-            ST_ParseRGB(st.values[index], st.rgbPick);
+            if (!ST_RowRGB(index, st.rgbPick)) {
+                st.rgbPick[0] = st.rgbPick[1] = st.rgbPick[2] = 255;
+            }
             break;
         case ST_HIT_MODEL:
             ST_OpenChooser(index);
@@ -3339,6 +3423,7 @@ void UI_Settings_Open(void) {
     st.previewDrag = -1;
     st.scrollDrag = qfalse;
     ST_BuildAudioDevices();
+    ST_BuildRefreshRates();
     ST_ReadAll();
     ST_ForgetMine();
     ST_ReadMine();
@@ -3406,7 +3491,7 @@ void UI_Settings_Paint(void) {
             st.scrollGrab = smMY;
         }
     }
-    if (st.edit < 0 && st.binding < 0 && st.drag < 0 && st.rgbDrag < 0) {
+    if (st.edit < 0 && st.binding < 0 && st.drag < 0 && st.rgbDrag < 0 && trap_Milliseconds() - st.readTime >= ST_READ_MSEC) {
         ST_ReadAll();
     }
 

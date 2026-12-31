@@ -317,7 +317,11 @@ void CG_CheckPlayerstateEvents(playerState_t* ps, playerState_t* ops) {
         cent->currentState.eventParm = ps->externalEventParm;
         if (!CG_EventIsStale() && ((ps->externalEvent & ~EV_EVENT_BITS) != EV_ITEM_PICKUP ||
                                    !CG_ConfirmPickup(ps->externalEventParm))) {
-            CG_EntityEvent(cent, cent->lerpOrigin);
+            if (cg_ragdoll.integer) {
+                CG_RagdollOwnEvent(ps, cent);
+            } else {
+                CG_EntityEvent(cent, cent->lerpOrigin);
+            }
         }
     }
 
@@ -335,6 +339,7 @@ void CG_CheckPlayerstateEvents(playerState_t* ps, playerState_t* ops) {
                     CG_EntityEvent(cent, cent->lerpOrigin);
                 }
             } else if (!CG_EventIsStale()) {
+                CG_RagdollSetEventTime(cg.snap ? cg.snap->serverTime : cg.time);
                 CG_EntityEvent(cent, cent->lerpOrigin);
             }
 

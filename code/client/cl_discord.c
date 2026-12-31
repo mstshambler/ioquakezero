@@ -440,7 +440,7 @@ static void Discord_Send(const char* activity) {
 }
 
 void CL_Discord_Init(void) {
-    cl_discordPresence = Cvar_Get("cl_discordPresence", "1", CVAR_ARCHIVE);
+    cl_discordPresence = Cvar_Get("cl_discordPresence", "1", CVAR_ARCHIVE | CVAR_USERSAVE);
     Cvar_CheckRange(cl_discordPresence, 0, 1, qtrue);
 }
 
@@ -609,6 +609,9 @@ static void Presence_Steam(int now) {
         }
     }
     if (strcmp(value[PK_CONNECT], matchWritten)) {
+        qboolean online = (qboolean)(value[PK_CONNECT][0] && clc.serverAddress.type == NA_IP);
+
+        Steam_AdvertiseServer(online ? clc.serverAddress.ip : NULL, online ? BigShort(clc.serverAddress.port) : 0);
         Q_strncpyz(matchWritten, value[PK_CONNECT], sizeof(matchWritten));
         if (matchWritten[0]) {
             FS_WriteFile("launcher_match.txt", matchWritten, (int)strlen(matchWritten));

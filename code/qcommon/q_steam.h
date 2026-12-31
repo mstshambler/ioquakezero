@@ -45,9 +45,11 @@ int Steam_ServerDetails(char* rules, int rulesSize, char* players, int playersSi
 qboolean Steam_ServerDetailsInfo(char* info, int infoSize);
 int Steam_ServerDetailsLatest(unsigned int* ip, unsigned short* port, int* ping, char* info, int infoSize);
 qboolean Steam_SetFavorite(unsigned int ip, unsigned short port, qboolean favorite);
+int Steam_FavoriteServers(unsigned int* ips, unsigned short* ports, int max);
 
 qboolean Steam_WorkshopUGC(void);
 qboolean Steam_WorkshopQueue(uint64_t item, qboolean queued);
+qboolean Steam_WorkshopQueued(uint64_t item);
 qboolean Steam_WorkshopDone(void);
 int Steam_WorkshopPending(void);
 uint64_t Steam_WorkshopCurrent(void);
@@ -55,9 +57,10 @@ qboolean Steam_WorkshopProgress(uint64_t item, uint64_t* done, uint64_t* total);
 qboolean Steam_WorkshopPath(uint64_t item, char* buf, int size);
 int Steam_WorkshopSubscribed(uint64_t* items, int max);
 const char* Steam_WorkshopFolder(int index, uint64_t* item);
-void Steam_WorkshopServerItems(const char* list);
+void Steam_WorkshopServerItems(const char* list, qboolean sameServer);
 void Steam_WorkshopAddFolder(uint64_t item, const char* folder);
 qboolean Steam_WorkshopRoot(char* buf, int size);
+int Steam_WorkshopAnnouncer(uint64_t item);
 void Steam_DownloadUGC_f(void);
 void Steam_SubscribeUGC_f(void);
 void Steam_UnsubscribeUGC_f(void);
@@ -145,5 +148,6 @@ int Steam_FriendCount(void);
 qboolean Steam_FriendGet(int index, steamFriend_t* out);
 const char* Steam_FriendStateName(int state);
 qboolean Steam_SetRichPresence(const char* key, const char* value);
+void Steam_AdvertiseServer(const byte* ip, unsigned short port);
 
 #endif

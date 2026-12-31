@@ -740,6 +740,9 @@ extern int bg_numItems;
 
 extern int bg_weaponReloadTime[WP_NUM_WEAPONS];
 extern const byte bg_brightWeaponColors[WP_NUM_WEAPONS][3];
+
+#define NUM_KILL_BEEPS 16
+extern const char* const bg_killBeepSounds[NUM_KILL_BEEPS];
 void BG_SetWeaponReload(int weapon, int reloadTime);
 
 void PM_SetAirAccel(float value);
@@ -843,7 +846,12 @@ void BG_PlayerStateToEntityState(playerState_t* ps, entityState_t* s, qboolean s
 #define QZ_CADMG_VERSION 20106
 #define QZ_MOVECREDIT_VERSION 40001
 
+#define QZ_CHANNEL_STABLE 1
+#define QZ_CHANNEL_PREVIEW 2
+#define QZ_CHANNEL_BETA 3
+
 int BG_QzVersion(const char* s);
+int BG_QzChannel(const char* s);
 
 qboolean BG_PlayerTouchesItem(playerState_t* ps, entityState_t* item, int atTime, int itemHeight);
 
