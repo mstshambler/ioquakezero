@@ -585,7 +585,7 @@ static lateTurn_t cl_lateTurn;
 
 void CL_LateTurnMark(lateTurn_t* mark) {
     *mark = cl_lateTurn;
-    if (clc.demoplaying) {
+    if (clc.demoplaying || cl_paused->integer || (Key_GetCatcher() & ~0x10)) {
         mark->yawScale = mark->pitchScale = 0.0f;
         mark->guard = LATE_TURN_GUARD;
     }
@@ -1039,7 +1039,10 @@ void CL_WritePacket(void) {
     count = cl.cmdNumber - cl.outPackets[oldPacketNum].p_cmdNumber;
     if (count > MAX_PACKET_USERCMDS) {
         count = MAX_PACKET_USERCMDS;
-        Com_Printf("MAX_PACKET_USERCMDS\n");
+        packetNum = (clc.netchan.outgoingSequence - 1) & PACKET_MASK;
+        if (cl.cmdNumber - cl.outPackets[packetNum].p_cmdNumber > MAX_PACKET_USERCMDS) {
+            Com_Printf("MAX_PACKET_USERCMDS\n");
+        }
     }
 
     if (count >= 1) {

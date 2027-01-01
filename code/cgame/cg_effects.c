@@ -1298,6 +1298,28 @@ static void CG_DeathEffect(vec3_t org) {
 #define GIB_VELOCITY 250
 #define GIB_JUMP 250
 
+static void CG_WorkshopGibLook(refEntity_t* re) {
+    float light = Com_Clamp(0.25f, 2.0f, cg_workshopGibsBrightness.value);
+    int packed = 0xffffff;
+    int i;
+
+    if (cg_workshopGibsColor.string[0]) {
+        re->customShader = cgs.media.gibColorShader;
+        packed = CG_ElectroGibColorValue(&cg_workshopGibsColor);
+    } else if (light > 1.0f) {
+        re->customShader = cgs.media.gibBrightShader;
+        light -= 1.0f;
+    } else if (light < 1.0f) {
+        re->customShader = cgs.media.gibDimShader;
+    } else {
+        return;
+    }
+    for (i = 0; i < 3; i++) {
+        re->shaderRGBA[i] = (byte)Com_Clamp(0.0f, 255.0f, ((packed >> (16 - 8 * i)) & 0xff) * light);
+    }
+    re->shaderRGBA[3] = 255;
+}
+
 static void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel) {
     localEntity_t* le;
     refEntity_t* re;
@@ -1312,6 +1334,7 @@ static void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel) {
     VectorCopy(origin, re->origin);
     AxisCopy(axisDefault, re->axis);
     re->hModel = hModel;
+    CG_WorkshopGibLook(re);
 
     le->pos.trType = TR_GRAVITY;
     VectorCopy(origin, le->pos.trBase);

@@ -65,6 +65,7 @@ typedef struct {
 #define MAX_PARSE_ENTITIES (PACKET_BACKUP * MAX_SNAPSHOT_ENTITIES)
 
 #define CL_SMOOTH_SAMPLES 32
+#define CL_SMOOTH_GAPS 16
 
 extern int g_console_field_width;
 
@@ -89,6 +90,9 @@ typedef struct {
     int smoothSampleCount;
     int smoothSampleNext;
     int smoothInterval;
+    int smoothGaps[CL_SMOOTH_GAPS];
+    int smoothGapCount;
+    int smoothGapNext;
     int smoothLastSnapTime;
     float serverTimeFraction;
 

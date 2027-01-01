@@ -947,6 +947,26 @@ static double CL_SmoothLowSample(void) {
     return sorted[(cl.smoothSampleCount - 1) / 4];
 }
 
+static int CL_SmoothUsualGap(int gap) {
+    int sorted[CL_SMOOTH_GAPS];
+    int i, j;
+
+    cl.smoothGaps[cl.smoothGapNext] = gap;
+    cl.smoothGapNext = (cl.smoothGapNext + 1) % CL_SMOOTH_GAPS;
+    if (cl.smoothGapCount < CL_SMOOTH_GAPS) {
+        cl.smoothGapCount++;
+    }
+    for (i = 0; i < cl.smoothGapCount; i++) {
+        int v = cl.smoothGaps[i];
+
+        for (j = i; j > 0 && sorted[j - 1] > v; j--) {
+            sorted[j] = sorted[j - 1];
+        }
+        sorted[j] = v;
+    }
+    return sorted[cl.smoothGapCount / 2];
+}
+
 static void CL_SmoothTimeSnapshot(qboolean restarted) {
     double sample;
     double offset;
@@ -957,8 +977,8 @@ static void CL_SmoothTimeSnapshot(qboolean restarted) {
     if (restarted && cl.smoothLastSnapTime && cl.smoothInterval && gap > cl.smoothInterval) {
         jump = gap - cl.smoothInterval;
     }
-    if (cl.smoothLastSnapTime && gap > 0 && (!cl.smoothInterval || gap < cl.smoothInterval)) {
-        cl.smoothInterval = gap;
+    if (cl.smoothLastSnapTime && gap > 0 && !restarted) {
+        cl.smoothInterval = CL_SmoothUsualGap(gap);
     }
     cl.smoothLastSnapTime = cl.snap.serverTime;
 

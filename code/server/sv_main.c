@@ -730,7 +730,8 @@ qboolean SV_SteamPeerAllowed(uint64_t id) {
 }
 
 void SV_VoiceFrame(void) {
-    static int lastHello;
+    static int helloTime;
+    static int helloClient;
     byte packet[1 + 16384];
     uint64_t from;
     int bytes;
@@ -740,12 +741,16 @@ void SV_VoiceFrame(void) {
         return;
     }
 
-    if (svs.time - lastHello > 10000 || svs.time < lastHello) {
-        lastHello = svs.time;
-        for (i = 0; i < sv_maxclients->integer; i++) {
-            if (svs.clients[i].state == CS_ACTIVE) {
-                Steam_P2PHello(svs.clients[i].steam_id, qtrue);
-            }
+    if (svs.time - helloTime > 10000 || svs.time < helloTime) {
+        helloTime = svs.time;
+        helloClient = 0;
+    }
+    while (helloClient < sv_maxclients->integer) {
+        client_t* cl = &svs.clients[helloClient++];
+
+        if (cl->state == CS_ACTIVE && cl->netchan.remoteAddress.type != NA_BOT) {
+            Steam_P2PHello(cl->steam_id, qtrue);
+            break;
         }
     }
 

@@ -33,9 +33,9 @@ Ajusta la ruta si es necesario y vuelve a abrir el launcher. Esto elimina la cua
 - Compatibilidad con los servidores de la versión original de Quake Live y las configuraciones existentes.
 - OpenGL, OpenGL 2 y Vulkan. En equipos compatibles, Vulkan admite NVIDIA Reflex y AMD Anti-Lag 2.
 - Reflex 2 para Windows, la extensión de Reflex 1 desarrollada por Quake Zero para cualquier tarjeta gráfica.
-- FPS sin límite, renderizado en un hilo independiente, compatibilidad con mouse de alta frecuencia de sondeo y carga de recursos en varios hilos.
+- fps sin límite, renderizado en un hilo independiente, compatibilidad con mouse de alta frecuencia de sondeo y carga de recursos en varios hilos.
 - Benchmark integrado para comparar Vulkan y OpenGL con tus ajustes.
-- Editor de HUD, miras personalizables, íconos HD y más ajustes de imagen y sonido. Puedes guardar tus miras y HUDs con nombre.
+- Editor de hud, miras personalizables, íconos HD y más ajustes de imagen y sonido. Las miras y los hud se pueden guardar con nombre.
 - Reproducción de demos, exportación de video, repetición instantánea y modo streamer con overlays para OBS y datos locales para crear los tuyos.
 - Launcher con actualizaciones automáticas, navegador de servidores e integración con Quake Club.
 - Física opcional para los cuerpos al morir, desactivada por defecto.

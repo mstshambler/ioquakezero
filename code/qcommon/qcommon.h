@@ -891,6 +891,7 @@ void Sys_MutexUnlock(void* mutex);
 void* Sys_SemaphoreCreate(void);
 void Sys_SemaphorePost(void* semaphore);
 void Sys_SemaphoreWait(void* semaphore);
+void Sys_SemaphoreWaitFor(void* semaphore, int msec);
 void Sys_ThreadYield(void);
 int Sys_ProcessorCount(void);
 

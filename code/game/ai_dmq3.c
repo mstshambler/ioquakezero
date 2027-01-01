@@ -3489,7 +3489,9 @@ void BotCheckConsoleMessages(bot_state_t* bs) {
         }
         trap_UnifyWhiteSpaces(ptr);
         context = BotSynonymContext(bs);
-        trap_BotReplaceSynonyms(ptr, context);
+        Q_strncpyz(message, ptr, sizeof(message));
+        trap_BotReplaceSynonyms(message, context);
+        Q_strncpyz(ptr, message, sizeof(m.message) - (ptr - m.message));
         if (!BotMatchMessage(bs, m.message)) {
             if (m.type == CMS_CHAT && !bot_nochat.integer && !g_instaGib.integer) {
                 if (!trap_BotFindMatch(m.message, &match, MTCONTEXT_REPLYCHAT)) {

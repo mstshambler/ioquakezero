@@ -33,13 +33,25 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define HRTF_BLOCK 1024
 #define HRTF_FADE 512
 #define HRTF_RAW 16384
+#define HRTF_SHIFT_HALF 4
+#define HRTF_SHIFT_TAPS (HRTF_SHIFT_HALF * 2)
+#define HRTF_SHIFT_PHASES 256
+#define HRTF_MAX_SLIDE 0.25f
+#define HRTF_SLOTS 64
 
 cvar_t* s_hrtf;
 
 typedef struct {
     float coef[2][HRTF_MAX_TAPS];
-    int delay[2];
+    float delay[2];
+    float weight;
 } hrtfFilter_t;
+
+typedef struct {
+    const void* key;
+    int end;
+    hrtfFilter_t filter;
+} hrtfSlot_t;
 
 static struct {
     qboolean loaded;
@@ -52,13 +64,19 @@ static struct {
     float elStep;
     float azStep;
     int history;
+    int lead;
+    float center;
     float* coefs;
     float* delays;
 } hrtf;
 
 static float hrtfRaw[HRTF_RAW];
-static float hrtfIn[HRTF_BLOCK + HRTF_MAX_TAPS + HRTF_MAX_DELAY + 1];
-static float hrtfOut[4][HRTF_BLOCK];
+static float hrtfIn[HRTF_BLOCK + HRTF_MAX_TAPS + HRTF_MAX_DELAY + HRTF_SHIFT_TAPS + 1];
+static float hrtfRow[2][HRTF_BLOCK + HRTF_MAX_DELAY + HRTF_SHIFT_TAPS + 1];
+static float hrtfOut[2][HRTF_BLOCK];
+static float hrtfJump[HRTF_BLOCK];
+static float hrtfShift[HRTF_SHIFT_PHASES + 1][HRTF_SHIFT_TAPS];
+static hrtfSlot_t hrtfSlots[HRTF_SLOTS];
 static hrtfFilter_t hrtfFrom;
 static hrtfFilter_t hrtfTo;
 
@@ -74,6 +92,25 @@ static short S_HrtfShort(const byte* p) {
 
     CopyLittleShort(&v, p);
     return v;
+}
+
+static void S_HrtfShiftTable(void) {
+    int i, j, k;
+
+    for (i = 0; i <= HRTF_SHIFT_PHASES; i++) {
+        const double x = HRTF_SHIFT_HALF - 1 + i / (double)HRTF_SHIFT_PHASES;
+
+        for (k = 0; k < HRTF_SHIFT_TAPS; k++) {
+            double w = 1.0;
+
+            for (j = 0; j < HRTF_SHIFT_TAPS; j++) {
+                if (j != k) {
+                    w *= (x - j) / (k - j);
+                }
+            }
+            hrtfShift[i][k] = (float)w;
+        }
+    }
 }
 
 static qboolean S_HrtfLoad(void) {
@@ -190,7 +227,11 @@ static qboolean S_HrtfLoad(void) {
     hrtf.elMin = elMin;
     hrtf.elStep = elStep;
     hrtf.azStep = azStep;
-    hrtf.history = (int)ceil(maxDelay) + 1 + outTaps;
+    hrtf.history = (int)ceil(maxDelay) + 1 + outTaps + HRTF_SHIFT_HALF;
+    hrtf.lead = lead;
+    i = (int)Com_Clamp(0, numEl - 1, -elMin / elStep) * numAz * 2;
+    hrtf.center = floorf((hrtf.delays[i] + hrtf.delays[i + 1]) * 0.5f + 0.5f);
+    S_HrtfShiftTable();
     hrtf.loaded = qtrue;
 
     Com_DPrintf("HRTF: %s, %d taps at %d Hz\n", HRTF_FILE, outTaps, dma.speed);
@@ -205,6 +246,7 @@ void S_HrtfShutdown(void) {
         Z_Free(hrtf.delays);
     }
     Com_Memset(&hrtf, 0, sizeof(hrtf));
+    Com_Memset(hrtfSlots, 0, sizeof(hrtfSlots));
 }
 
 qboolean S_HrtfActive(void) {
@@ -223,11 +265,25 @@ qboolean S_HrtfActive(void) {
     return hrtf.loaded;
 }
 
-static void S_HrtfBuild(const vec3_t dir, float gain, hrtfFilter_t* f) {
+static void S_HrtfClear(hrtfFilter_t* f) {
+    Com_Memset(f, 0, sizeof(*f));
+}
+
+static void S_HrtfAdd(const vec3_t dir, float gain, hrtfFilter_t* f) {
+    const float weight = gain * gain;
     int idx[4], e0, a0, a1, ear, k, j, taps;
     float w[4], az, el, fe, fa, te, ta;
 
     taps = hrtf.taps;
+    f->weight += weight;
+    if (VectorCompare(dir, vec3_origin)) {
+        for (ear = 0; ear < 2; ear++) {
+            f->coef[ear][taps - 1 - hrtf.lead] += gain * 0.5f;
+            f->delay[ear] += hrtf.center * weight;
+        }
+        return;
+    }
+
     az = RAD2DEG(atan2(-dir[1], dir[0]));
     if (az < 0.0f) {
         az += 360.0f;
@@ -269,9 +325,6 @@ static void S_HrtfBuild(const vec3_t dir, float gain, hrtfFilter_t* f) {
     for (ear = 0; ear < 2; ear++) {
         float delay = 0.0f;
 
-        for (k = 0; k < taps; k++) {
-            f->coef[ear][k] = 0.0f;
-        }
         for (j = 0; j < 4; j++) {
             const float* src = hrtf.coefs + (idx[j] * 2 + ear) * taps;
             const float wg = w[j] * gain;
@@ -281,7 +334,7 @@ static void S_HrtfBuild(const vec3_t dir, float gain, hrtfFilter_t* f) {
                 f->coef[ear][taps - 1 - k] += wg * src[k];
             }
         }
-        f->delay[ear] = (int)(delay + 0.5f);
+        f->delay[ear] += delay * weight;
     }
 }
 
@@ -334,33 +387,174 @@ void S_Convolve(const float* coef, int taps, const float* x, int n, float* out) 
     }
 }
 
-static void S_HrtfConvolve(const hrtfFilter_t* f, int ear, int n, float* out) {
-    S_Convolve(f->coef[ear], hrtf.taps, hrtfIn + hrtf.history - f->delay[ear] - (hrtf.taps - 1), n, out);
+static float S_HrtfDot(const float* c, const float* x) {
+    float sum = 0.0f;
+    int k;
+
+    for (k = 0; k < HRTF_SHIFT_TAPS; k++) {
+        sum += c[k] * x[k];
+    }
+    return sum;
+}
+
+static void S_HrtfGlide(const float* x, float pos, float step, int n, float* out) {
+    int i = 0;
+
+#ifdef USE_SIMD
+    for (; i + 4 <= n; i += 4) {
+        simd4f_t s[4];
+        int k;
+
+        for (k = 0; k < 4; k++) {
+            const float p = pos + step * (i + k);
+            const int at = (int)p;
+            const float* c = hrtfShift[(int)((p - at) * HRTF_SHIFT_PHASES + 0.5f)];
+
+            s[k] = S4_Add(S4_Mul(S4_Load(c), S4_Load(x + at)), S4_Mul(S4_Load(c + 4), S4_Load(x + at + 4)));
+        }
+        S4_Transpose(s[0], s[1], s[2], s[3]);
+        S4_Store(out + i, S4_Add(S4_Add(s[0], s[1]), S4_Add(s[2], s[3])));
+    }
+#endif
+    for (; i < n; i++) {
+        const float p = pos + step * i;
+        const int at = (int)p;
+
+        out[i] = S_HrtfDot(hrtfShift[(int)((p - at) * HRTF_SHIFT_PHASES + 0.5f)], x + at);
+    }
+}
+
+static void S_HrtfShift(const float* x, float pos, int n, float* out) {
+    const int at = (int)pos;
+    const int phase = (int)((pos - at) * HRTF_SHIFT_PHASES + 0.5f);
+
+    if (phase == 0) {
+        Com_Memcpy(out, x + at + HRTF_SHIFT_HALF - 1, n * sizeof(float));
+    } else {
+        S_Convolve(hrtfShift[phase], HRTF_SHIFT_TAPS, x + at, n, out);
+    }
+}
+
+static void S_HrtfEar(const hrtfFilter_t* from, const hrtfFilter_t* to, int ear, int done, int n, int fade, float* out) {
+    const float end = to->delay[ear];
+    const float begin = done < fade ? from->delay[ear] : end;
+    const int first = -(int)MAX(begin, end) - HRTF_SHIFT_HALF;
+    const int count = n - (int)MIN(begin, end) + HRTF_SHIFT_HALF - first;
+    const float* x = hrtfIn + hrtf.history + first - (hrtf.taps - 1);
+    const float start = -first - (HRTF_SHIFT_HALF - 1);
+    int glide = 0;
+
+    S_Convolve(to->coef[ear], hrtf.taps, x, count, hrtfRow[1]);
+    if (done < fade && fabsf(end - begin) > fade * HRTF_MAX_SLIDE) {
+        int i;
+
+        S_Convolve(from->coef[ear], hrtf.taps, x, count, hrtfRow[0]);
+        glide = MIN(n, fade - done);
+        S_HrtfShift(hrtfRow[0], start - begin, glide, hrtfJump);
+        S_HrtfShift(hrtfRow[1], start - end, glide, out);
+        for (i = 0; i < glide; i++) {
+            out[i] = hrtfJump[i] + (out[i] - hrtfJump[i]) * ((done + i + 1) / (float)fade);
+        }
+    } else if (done < fade) {
+        const float slide = (end - begin) / fade;
+        const float pos = start - begin - slide * (done + 1);
+        const float rate = 1.0f / (fade * (1.0f - slide));
+        const float t = (done + 1) / (float)fade - (pos + HRTF_SHIFT_HALF - 1) * rate;
+        int i;
+
+        S_Convolve(from->coef[ear], hrtf.taps, x, count, hrtfRow[0]);
+        for (i = 0; i < count; i++) {
+            hrtfRow[0][i] += (hrtfRow[1][i] - hrtfRow[0][i]) * (t + rate * i);
+        }
+        glide = MIN(n, fade - done);
+        if (begin == end) {
+            S_HrtfShift(hrtfRow[0], pos, glide, out);
+        } else {
+            S_HrtfGlide(hrtfRow[0], pos, 1.0f - slide, glide, out);
+        }
+    }
+    if (glide < n) {
+        S_HrtfShift(hrtfRow[1], start + glide - end, n - glide, out + glide);
+    }
+}
+
+static void S_HrtfFinish(hrtfFilter_t* f) {
+    const float scale = f->weight > 0.0f ? 1.0f / f->weight : 0.0f;
+
+    f->delay[0] *= scale;
+    f->delay[1] *= scale;
+}
+
+static hrtfSlot_t* S_HrtfSlot(const void* key) {
+    hrtfSlot_t* oldest = hrtfSlots;
+    int i;
+
+    for (i = 0; i < HRTF_SLOTS; i++) {
+        hrtfSlot_t* slot = &hrtfSlots[i];
+
+        if (slot->key == key) {
+            return slot;
+        }
+        if (slot->end < oldest->end) {
+            oldest = slot;
+        }
+    }
+    oldest->key = key;
+    oldest->end = -1;
+    return oldest;
+}
+
+static const hrtfFilter_t* S_HrtfLoop(const channel_t* ch, float g, hrtfSlot_t* slot) {
+    int i;
+
+    for (i = 0; i <= ch->hrtfMore; i++) {
+        S_HrtfAdd(ch[i].hrtfDir, ch[i].hrtfGain * g, &hrtfTo);
+    }
+    S_HrtfFinish(&hrtfTo);
+    return slot->end == s_paintedtime && memcmp(&slot->filter, &hrtfTo, sizeof(hrtfTo)) ? &slot->filter : NULL;
+}
+
+static const hrtfFilter_t* S_HrtfShot(const channel_t* ch, float g) {
+    hrtfState_t* st = ch->hrtf;
+    const qboolean moved = (qboolean)(st->id == ch->id && (!VectorCompare(ch->hrtfDir, st->dir) || ch->hrtfGain != st->gain));
+
+    S_HrtfAdd(ch->hrtfDir, ch->hrtfGain * g, &hrtfTo);
+    S_HrtfFinish(&hrtfTo);
+    if (moved) {
+        S_HrtfClear(&hrtfFrom);
+        S_HrtfAdd(st->dir, st->gain * g, &hrtfFrom);
+        S_HrtfFinish(&hrtfFrom);
+    }
+    VectorCopy(ch->hrtfDir, st->dir);
+    st->gain = ch->hrtfGain;
+    st->id = ch->id;
+    return moved ? &hrtfFrom : NULL;
 }
 
 qboolean S_HrtfPaint(const channel_t* ch, const sfx_t* sc, int count, double base, paintSample_t* samp, float vol, qboolean loop) {
-    hrtfState_t* st = ch->hrtf;
-    float scale, g;
+    const hrtfFilter_t* last;
+    hrtfSlot_t* slot = NULL;
+    float scale;
     int done, n, fade, i, history;
-    qboolean blend;
 
-    if (!st || !hrtf.loaded || hrtf.speed != dma.speed || sc->soundChannels <= 0 || sc->soundLength <= 0) {
+    if (!ch->hrtf || !hrtf.loaded || hrtf.speed != dma.speed || sc->soundChannels <= 0 || sc->soundLength <= 0) {
         return qfalse;
     }
 
     history = hrtf.history;
     scale = (ch->doppler && ch->dopplerScale != 1.0f) ? ch->dopplerScale : 1.0f;
-    if (scale != 1.0f && (int)((HRTF_RAW - 2) / scale) - history < 1) {
+    if (scale != 1.0f && (int)((HRTF_RAW - 2) / scale) - history - HRTF_SHIFT_HALF < 1) {
         return qfalse;
     }
 
-    g = vol / 256.0f;
-    S_HrtfBuild(ch->hrtfDir, ch->hrtfGain * g, &hrtfTo);
-    blend = st->id == ch->id && (!VectorCompare(ch->hrtfDir, st->dir) || ch->hrtfGain != st->gain);
-    if (blend) {
-        S_HrtfBuild(st->dir, st->gain * g, &hrtfFrom);
+    S_HrtfClear(&hrtfTo);
+    if (loop) {
+        slot = S_HrtfSlot(ch->doppler ? (const void*)ch->hrtf : (const void*)sc);
+        last = S_HrtfLoop(ch, vol / 256.0f, slot);
+    } else {
+        last = S_HrtfShot(ch, vol / 256.0f);
     }
-    fade = blend ? (count < HRTF_FADE ? count : HRTF_FADE) : 0;
+    fade = last ? MIN(count, HRTF_FADE) : 0;
 
     for (done = 0; done < count; done += n) {
         n = count - done;
@@ -369,18 +563,18 @@ qboolean S_HrtfPaint(const channel_t* ch, const sfx_t* sc, int count, double bas
         }
 
         if (scale == 1.0f) {
-            S_FetchSound(sc, loop, (int)base + done - history, history + n, -1, hrtfIn);
+            S_FetchSound(sc, loop, (int)base + done - history, history + n + HRTF_SHIFT_HALF, -1, hrtfIn);
         } else {
             int from, to;
-            const int limit = (int)((HRTF_RAW - 2) / scale) - history;
+            const int limit = (int)((HRTF_RAW - 2) / scale) - history - HRTF_SHIFT_HALF;
 
             if (n > limit) {
                 n = limit;
             }
             from = (int)floor(base + (done - history) * scale);
-            to = (int)floor(base + (done + n) * scale) + 1;
+            to = (int)floor(base + (done + n + HRTF_SHIFT_HALF) * scale) + 1;
             S_FetchSound(sc, loop, from, to - from, -1, hrtfRaw);
-            for (i = 0; i < history + n; i++) {
+            for (i = 0; i < history + n + HRTF_SHIFT_HALF; i++) {
                 int a = (int)floor(base + (done - history + i) * scale) - from;
                 int b = (int)floor(base + (done - history + i + 1) * scale) - from;
                 float sum = 0.0f;
@@ -396,27 +590,17 @@ qboolean S_HrtfPaint(const channel_t* ch, const sfx_t* sc, int count, double bas
             }
         }
 
-        S_HrtfConvolve(&hrtfTo, 0, n, hrtfOut[0]);
-        S_HrtfConvolve(&hrtfTo, 1, n, hrtfOut[1]);
-        if (done < fade) {
-            S_HrtfConvolve(&hrtfFrom, 0, n, hrtfOut[2]);
-            S_HrtfConvolve(&hrtfFrom, 1, n, hrtfOut[3]);
-            for (i = 0; i < n && done + i < fade; i++) {
-                const float t = (done + i + 1) / (float)fade;
-
-                hrtfOut[0][i] = hrtfOut[2][i] + (hrtfOut[0][i] - hrtfOut[2][i]) * t;
-                hrtfOut[1][i] = hrtfOut[3][i] + (hrtfOut[1][i] - hrtfOut[3][i]) * t;
-            }
-        }
+        S_HrtfEar(last, &hrtfTo, 0, done, n, fade, hrtfOut[0]);
+        S_HrtfEar(last, &hrtfTo, 1, done, n, fade, hrtfOut[1]);
 
         for (i = 0; i < n; i++) {
             samp[done + i].left += hrtfOut[0][i];
             samp[done + i].right += hrtfOut[1][i];
         }
     }
-
-    VectorCopy(ch->hrtfDir, st->dir);
-    st->gain = ch->hrtfGain;
-    st->id = ch->id;
+    if (slot) {
+        slot->filter = hrtfTo;
+        slot->end = s_paintedtime + count;
+    }
     return qtrue;
 }

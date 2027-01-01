@@ -629,9 +629,11 @@ static void CG_FlagMarker(centity_t* cent, const gitem_t* item) {
 static void CG_SimpleItemLight(refEntity_t* ent, int itemNum) {
     itemInfo_t* info = &cg_items[itemNum];
     float light = cg_simpleItemsBrightness.value;
+    float opacity = cg_simpleItemsOpacity.value;
     qhandle_t shader;
+    int i;
 
-    if (light == 1.0f) {
+    if (light == 1.0f && opacity == 1.0f) {
         return;
     }
     if (!info->lit) {
@@ -639,12 +641,15 @@ static void CG_SimpleItemLight(refEntity_t* ent, int itemNum) {
         info->iconBright = trap_R_RegisterShader(va("%sBright", bg_itemlist[itemNum].icon));
         info->iconDim = trap_R_RegisterShader(va("%sDim", bg_itemlist[itemNum].icon));
     }
-    shader = light > 1.0f ? info->iconBright : info->iconDim;
+    shader = light < 1.0f ? info->iconDim : info->iconBright;
     if (!shader) {
         return;
     }
     ent->customShader = shader;
-    ent->shaderRGBA[3] = (byte)(fabs(light - 1.0f) * 255.0f);
+    for (i = 0; i < 3; i++) {
+        ent->shaderRGBA[i] = (byte)((light < 1.0f ? light : light - 1.0f) * 255.0f + 0.5f);
+    }
+    ent->shaderRGBA[3] = (byte)(opacity * 255.0f + 0.5f);
 }
 
 static void CG_Item(centity_t* cent) {

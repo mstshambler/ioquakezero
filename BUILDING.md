@@ -2,7 +2,7 @@
 
 [English](#english)
 
-Clona el repositorio con sus submódulos (SDL3, curl, libogg, libvorbis, opus, opusfile y FFmpeg):
+Clona el repositorio con sus submódulos (SDL3, libogg, libvorbis y FFmpeg):
 
 ```sh
 git clone --recursive https://github.com/foressssst/quakezero.git
@@ -134,7 +134,7 @@ El launcher se mantiene en [quakezero-launcher](https://github.com/foressssst/qu
 <details>
 <summary>Building guide in English</summary>
 
-Clone the repository with its submodules (SDL3, curl, libogg, libvorbis, opus, opusfile and FFmpeg):
+Clone the repository with its submodules (SDL3, libogg, libvorbis and FFmpeg):
 
 ```sh
 git clone --recursive https://github.com/foressssst/quakezero.git
