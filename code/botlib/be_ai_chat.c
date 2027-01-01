@@ -369,22 +369,28 @@ char* StringContainsWord(char* str1, char* str2, int casesensitive) {
     }
     return NULL;
 }
-void StringReplaceWords(char* string, char* synonym, char* replacement) {
+void StringReplaceWords(char* string, int size, char* synonym, char* replacement) {
     char *str, *str2;
+    int synonymLen, replacementLen, tailLen;
 
+    synonymLen = strlen(synonym);
+    replacementLen = strlen(replacement);
     str = StringContainsWord(string, synonym, qfalse);
     while (str) {
         str2 = StringContainsWord(string, replacement, qfalse);
         while (str2) {
-            if (str2 <= str && str < str2 + strlen(replacement))
+            if (str2 <= str && str < str2 + replacementLen)
                 break;
             str2 = StringContainsWord(str2 + 1, replacement, qfalse);
         }
         if (!str2) {
-            memmove(str + strlen(replacement), str + strlen(synonym), strlen(str + strlen(synonym)) + 1);
-            Com_Memcpy(str, replacement, strlen(replacement));
+            tailLen = strlen(str + synonymLen) + 1;
+            if ((str - string) + replacementLen + tailLen > size)
+                break;
+            memmove(str + replacementLen, str + synonymLen, tailLen);
+            Com_Memcpy(str, replacement, replacementLen);
         }
-        str = StringContainsWord(str + strlen(replacement), synonym, qfalse);
+        str = StringContainsWord(str + replacementLen, synonym, qfalse);
     }
 }
 void BotDumpSynonymList(bot_synonymlist_t* synlist) {
@@ -548,7 +554,7 @@ void BotReplaceSynonyms(char* string, unsigned long int context) {
         if (!(syn->context & context))
             continue;
         for (synonym = syn->firstsynonym->next; synonym; synonym = synonym->next) {
-            StringReplaceWords(string, synonym->string, syn->firstsynonym->string);
+            StringReplaceWords(string, MAX_MESSAGE_SIZE, synonym->string, syn->firstsynonym->string);
         }
     }
 }
@@ -574,12 +580,13 @@ void BotReplaceWeightedSynonyms(char* string, unsigned long int context) {
         for (synonym = syn->firstsynonym; synonym; synonym = synonym->next) {
             if (synonym == replacement)
                 continue;
-            StringReplaceWords(string, synonym->string, replacement->string);
+            StringReplaceWords(string, MAX_MESSAGE_SIZE, synonym->string, replacement->string);
         }
     }
 }
 void BotReplaceReplySynonyms(char* string, unsigned long int context) {
     char *str1, *str2, *replacement;
+    int synonymLen, replacementLen, tailLen;
     bot_synonymlist_t* syn;
     bot_synonym_t* synonym;
 
@@ -599,9 +606,13 @@ void BotReplaceReplySynonyms(char* string, unsigned long int context) {
                 str2 = StringContainsWord(str1, replacement, qfalse);
                 if (str2 && str2 == str1)
                     continue;
-                memmove(str1 + strlen(replacement), str1 + strlen(synonym->string),
-                        strlen(str1 + strlen(synonym->string)) + 1);
-                Com_Memcpy(str1, replacement, strlen(replacement));
+                synonymLen = strlen(synonym->string);
+                replacementLen = strlen(replacement);
+                tailLen = strlen(str1 + synonymLen) + 1;
+                if ((str1 - string) + replacementLen + tailLen <= MAX_MESSAGE_SIZE) {
+                    memmove(str1 + replacementLen, str1 + synonymLen, tailLen);
+                    Com_Memcpy(str1, replacement, replacementLen);
+                }
                 break;
             }
             if (synonym)
@@ -1743,11 +1754,11 @@ int BotExpandChatMessage(char* outmessage, char* message, unsigned long mcontext
             }
         }
         else {
-            outputbuf[len++] = *msgptr++;
-            if (len >= MAX_MESSAGE_SIZE) {
+            if (len >= MAX_MESSAGE_SIZE - 1) {
                 botimport.Print(PRT_ERROR, "BotConstructChat: message \"%s\" too long\n", message);
                 break;
             }
+            outputbuf[len++] = *msgptr++;
         }
     }
     outputbuf[len] = '\0';

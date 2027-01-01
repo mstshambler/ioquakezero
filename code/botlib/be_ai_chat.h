@@ -40,7 +40,7 @@ typedef struct bot_consolemessage_s {
 } bot_consolemessage_t;
 
 typedef struct bot_matchvariable_s {
-    char offset;
+    short offset;
     int length;
 } bot_matchvariable_t;
 typedef struct bot_match_s {

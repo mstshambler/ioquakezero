@@ -460,6 +460,7 @@ static const cvarHelp_t cvarHelp[] = {
                         HV("1") "Next to your score\n"
                         HV("2") "Next to the FPS counter"},
     {"cg_forceEnemyModel", "model every enemy is drawn with; empty for their own"},
+    {"cg_forceEnemySounds", "model whose voice every enemy uses for jumps, pain, falls, deaths and taunts, such as doom; empty for their own"},
     {"cg_forceEnemySkin", "Sets the skin for all enemies, with or without " HC("cg_forceEnemyModel") ".\n"
                           HV("red") "Red team skin\n"
                           HV("blue") "Blue team skin\n"
@@ -578,6 +579,7 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_simpleItemsHeightOffset", "height of simple items over the floor"},
     {"cg_simpleItemsRadius", "size of simple items"},
     {"cg_simpleItemsBrightness", "Set the brightness of 2D item icons from 0.25 to 2. Use 1 for the original brightness."},
+    {"cg_simpleItemsOpacity", "Set the opacity of 2D item icons from 0.1 to 1. Use 1 for solid icons."},
 
     {"cg_autoAction", "does at every match; add the values\n"
                       HV("1") "Records a demo\n"
@@ -1736,6 +1738,8 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_gibGravity", "gravity on the gib spheres; 0 lets them fly straight"},
     {"cg_gibBounceFactor", "how much the gib spheres bounce, 0 to 1"},
     {"cg_gibColor", "colour of the gib spheres, as 0xRRGGBB; empty for the default"},
+    {"cg_workshopGibsBrightness", "Set the brightness of the body parts from the Workshop gibs pack, from 0.25 to 2. Use 1 for the original brightness."},
+    {"cg_workshopGibsColor", "colour of the body parts from the Workshop gibs pack, as 0xRRGGBB; empty for the original"},
     {"cg_gibSparksColor", "colour of the sparks the gib spheres leave, as 0xRRGGBB; empty for the default"},
     {"cg_gibSparksHighlight", "draws the gib sparks with the brighter tracer"},
     {"cg_gibSparksSize", "size of the gib sparks"},

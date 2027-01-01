@@ -2120,6 +2120,12 @@ static pack_t* FS_LoadZipFile(const char* zipfile, const char* basename) {
 		buildBuffer[i].name = namePtr;
 		strcpy(buildBuffer[i].name, filename_inzip);
 		namePtr += strlen(filename_inzip) + 1;
+		if (entry.uncompressed_size > INT_MAX) {
+			Com_Printf(S_COLOR_YELLOW "WARNING: skipping %s in %s: invalid file size\n", filename_inzip, basename);
+			buildBuffer[i].len = 0;
+			buildBuffer[i].offset = 0;
+			continue;
+		}
 		buildBuffer[i].pos = entry.pos;
 		buildBuffer[i].len = entry.uncompressed_size;
 		buildBuffer[i].csize = entry.compressed_size;

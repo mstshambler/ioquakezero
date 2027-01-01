@@ -109,6 +109,7 @@ typedef struct
     float oldDopplerScale;
     vec3_t hrtfDir;
     float hrtfGain;
+    int hrtfMore;
     hrtfState_t* hrtf;
     mixGain_t* mixed;
 } channel_t;

@@ -227,6 +227,8 @@ vmCvar_t cg_blood;
 
 vmCvar_t cg_gibCount;
 vmCvar_t cg_gibColor;
+vmCvar_t cg_workshopGibsBrightness;
+vmCvar_t cg_workshopGibsColor;
 vmCvar_t cg_gibJump;
 vmCvar_t cg_gibVelocity;
 vmCvar_t cg_gibVelocityRandomness;
@@ -445,6 +447,7 @@ vmCvar_t cg_simpleItemsBob;
 vmCvar_t cg_simpleItemsHeightOffset;
 vmCvar_t cg_simpleItemsRadius;
 vmCvar_t cg_simpleItemsBrightness;
+vmCvar_t cg_simpleItemsOpacity;
 vmCvar_t cg_speedometer;
 vmCvar_t cg_switchOnEmpty;
 vmCvar_t cg_switchToEmpty;
@@ -488,6 +491,7 @@ vmCvar_t s_playSoundVolume;
 vmCvar_t s_ownJumpVolume;
 vmCvar_t s_ownPainVolume;
 vmCvar_t cg_ownWeaponSounds;
+vmCvar_t cg_forceEnemySounds;
 
 vmCvar_t cg_weaponConfig;
 vmCvar_t cg_weaponConfig_g;
@@ -686,6 +690,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_shadows, "cg_shadows", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_gibCount, "cg_gibCount", "15", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_gibColor, "cg_gibColor", "", CVAR_USERSAVE | CVAR_ARCHIVE},
+    {&cg_workshopGibsBrightness, "cg_workshopGibsBrightness", "1", CVAR_USERSAVE | CVAR_ARCHIVE, "0.25", "2"},
+    {&cg_workshopGibsColor, "cg_workshopGibsColor", "", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_gibJump, "cg_gibJump", "0", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_gibVelocity, "cg_gibVelocity", "600", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_gibVelocityRandomness, "cg_gibVelocityRandomness", "250", CVAR_USERSAVE | CVAR_ARCHIVE},
@@ -954,6 +960,7 @@ static cvarTable_t cvarTable[] = {
     {&cg_simpleItemsHeightOffset, "cg_simpleItemsHeightOffset", "8", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "18"},
     {&cg_simpleItemsRadius, "cg_simpleItemsRadius", "15", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "8", "24"},
     {&cg_simpleItemsBrightness, "cg_simpleItemsBrightness", "1", CVAR_USERSAVE | CVAR_ARCHIVE, "0.25", "2"},
+    {&cg_simpleItemsOpacity, "cg_simpleItemsOpacity", "1", CVAR_USERSAVE | CVAR_ARCHIVE, "0.1", "1"},
     {&cg_speedometer, "cg_speedometer", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "4"},
     {&cg_switchOnEmpty, "cg_switchOnEmpty", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_switchToEmpty, "cg_switchToEmpty", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -997,6 +1004,7 @@ static cvarTable_t cvarTable[] = {
     {&s_ownJumpVolume, "s_ownJumpVolume", "1", CVAR_USERSAVE | CVAR_ARCHIVE | CVAR_CG_RANGE, "0", "1"},
     {&s_ownPainVolume, "s_ownPainVolume", "1", CVAR_USERSAVE | CVAR_ARCHIVE | CVAR_CG_RANGE, "0", "1"},
     {&cg_ownWeaponSounds, "cg_ownWeaponSounds", "0", CVAR_USERSAVE | CVAR_ARCHIVE | CVAR_CG_RANGE, "0", "1"},
+    {&cg_forceEnemySounds, "cg_forceEnemySounds", "", CVAR_USERSAVE | CVAR_ARCHIVE},
 
     {&cg_weaponConfig, "cg_weaponConfig", "", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_weaponConfig_g, "cg_weaponConfig_g", "", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
@@ -1235,6 +1243,7 @@ static void CG_HudCvarString(const char* name, char* buffer, int size) {
 }
 
 static int ownWeaponSounds;
+static int enemySoundsModCount;
 
 void CG_UpdateCvars(void) {
     static int seen = -1;
@@ -1253,6 +1262,10 @@ void CG_UpdateCvars(void) {
         if (ownWeaponSounds != cg_ownWeaponSounds.integer) {
             ownWeaponSounds = cg_ownWeaponSounds.integer;
             CG_RegisterOwnWeaponSounds();
+        }
+        if (enemySoundsModCount != cg_forceEnemySounds.modificationCount) {
+            enemySoundsModCount = cg_forceEnemySounds.modificationCount;
+            CG_RegisterEnemySounds();
         }
         if (cg_forceModelModCounts[0] != cg_forceTeamModel.modificationCount ||
             cg_forceModelModCounts[1] != cg_forceTeamSkin.modificationCount ||
@@ -2454,6 +2467,9 @@ static void CG_RegisterGraphics(void) {
         cgs.media.gibFist = trap_R_RegisterModel("dlc_gibs/fist.md3");
         cgs.media.gibLeg = trap_R_RegisterModel("dlc_gibs/leg.md3");
         cgs.media.gibFoot = trap_R_RegisterModel("dlc_gibs/foot.md3");
+        cgs.media.gibBrightShader = trap_R_RegisterShader("qzGibBright");
+        cgs.media.gibDimShader = trap_R_RegisterShader("qzGibDim");
+        cgs.media.gibColorShader = trap_R_RegisterShader("qzGibColor");
     }
 
     cgs.media.iceShardModel = trap_R_RegisterModel("models/gibs/sphere.md3");
@@ -3849,6 +3865,8 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
     }
     ownWeaponSounds = cg_ownWeaponSounds.integer;
     CG_RegisterOwnWeaponSounds();
+    enemySoundsModCount = cg_forceEnemySounds.modificationCount;
+    CG_RegisterEnemySounds();
 
     if (trap_Cvar_VariableValue("com_build") != 0) {
         trap_S_RegisterSound("sound/vo/crash/39a.wav", qfalse);

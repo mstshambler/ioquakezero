@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define PERS_SCORE 0
 
 #define MAX_ENT_CLUSTERS 16
+#define MAX_QUEUED_MESSAGES 64
 
 typedef struct svEntity_s {
     struct worldSector_s* worldSector;
@@ -163,6 +164,7 @@ typedef struct client_s {
     netchan_t netchan;
     netchan_buffer_t* netchan_start_queue;
     netchan_buffer_t** netchan_end_queue;
+    int netchan_queue_len;
 
     uint8_t _reserved[40];
     int rageQuit;

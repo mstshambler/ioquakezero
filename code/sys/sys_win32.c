@@ -829,6 +829,10 @@ void Sys_SemaphoreWait(void* semaphore) {
     WaitForSingleObject((HANDLE)semaphore, INFINITE);
 }
 
+void Sys_SemaphoreWaitFor(void* semaphore, int msec) {
+    WaitForSingleObject((HANDLE)semaphore, (DWORD)msec);
+}
+
 void Sys_ThreadYield(void) {
     SwitchToThread();
 }

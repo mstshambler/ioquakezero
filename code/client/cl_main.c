@@ -5603,7 +5603,7 @@ void CL_VoiceFrame(void) {
         return;
     }
 
-    if (clc.state == CA_ACTIVE) {
+    if (clc.state == CA_ACTIVE && !clc.demoplaying) {
         server = CL_ServerSteamID();
     }
 

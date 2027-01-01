@@ -1678,6 +1678,8 @@ void Steam_Shutdown(void) {
             st.p2pClient.vtable = NULL;
         }
     }
+    Steam_VoiceQuit();
+    Steam_P2PStop();
     if (st.serverUp) {
         st.EnableHeartbeats(st.gameServer, 0);
         st.GameServer_Shutdown();
@@ -1687,8 +1689,6 @@ void Steam_Shutdown(void) {
         st.loggedOn = qfalse;
         st.numTracked = 0;
     }
-    Steam_VoiceQuit();
-    Steam_P2PStop();
     if (st.clientUp) {
         st.API_Shutdown();
         st.clientUp = qfalse;
@@ -3487,6 +3487,7 @@ static void* Steam_P2P(qboolean asServer) {
 #define STEAM_REPORT_CHANNEL 0
 #define STEAM_P2P_CHANNELS 2
 #define STEAM_P2P_SLOTS 64
+#define STEAM_P2P_SEND_SLOTS 128
 #define STEAM_P2P_POLL_MSEC 15
 
 typedef struct {
@@ -3495,6 +3496,15 @@ typedef struct {
     void* data;
 } steamP2PPacket_t;
 
+typedef struct {
+    void* self;
+    uint64_t to;
+    unsigned int size;
+    int type;
+    int channel;
+    void* data;
+} steamP2POutgoing_t;
+
 static struct {
     void* mutex;
     Q_ATOMIC int state;
@@ -3502,6 +3512,10 @@ static struct {
     steamP2PPacket_t slots[STEAM_P2P_CHANNELS][STEAM_P2P_SLOTS];
     int head[STEAM_P2P_CHANNELS];
     int tail[STEAM_P2P_CHANNELS];
+    void* wake;
+    steamP2POutgoing_t outgoing[STEAM_P2P_SEND_SLOTS];
+    int sendHead;
+    int sendTail;
 } steamP2P;
 
 static qboolean Steam_P2PRoom(int channel) {
@@ -3538,11 +3552,29 @@ static qboolean Steam_P2PPop(int channel, steamP2PPacket_t* out) {
     return popped;
 }
 
+static qboolean Steam_P2PNextOutgoing(steamP2POutgoing_t* out) {
+    qboolean found = qfalse;
+
+    Sys_MutexLock(steamP2P.mutex);
+    if (steamP2P.sendTail != steamP2P.sendHead) {
+        *out = steamP2P.outgoing[steamP2P.sendTail % STEAM_P2P_SEND_SLOTS];
+        steamP2P.sendTail++;
+        found = qtrue;
+    }
+    Sys_MutexUnlock(steamP2P.mutex);
+    return found;
+}
+
 static void Steam_P2PThread(void* argument) {
+    steamP2POutgoing_t packet;
     int channel;
 
     (void)argument;
     while (steamP2P.state == 1) {
+        while (steamP2P.state == 1 && Steam_P2PNextOutgoing(&packet)) {
+            st.SendP2PPacket(packet.self, packet.to, packet.data, packet.size, packet.type, packet.channel);
+            free(packet.data);
+        }
         for (channel = 0; channel < STEAM_P2P_CHANNELS; channel++) {
             unsigned int size = 0;
             unsigned int read = 0;
@@ -3562,9 +3594,43 @@ static void Steam_P2PThread(void* argument) {
                 Steam_P2PPush(channel, from, read, data);
             }
         }
-        Sys_Sleep(STEAM_P2P_POLL_MSEC);
+        Sys_SemaphoreWaitFor(steamP2P.wake, STEAM_P2P_POLL_MSEC);
     }
     steamP2P.state = 3;
+}
+
+static qboolean Steam_P2PDeliver(void* self, uint64_t to, const void* data, int size, int type, int channel) {
+    steamP2POutgoing_t* packet;
+    qboolean room;
+    void* copy;
+
+    if (!steamP2P.active) {
+        return st.SendP2PPacket(self, to, data, (unsigned int)size, type, channel) ? qtrue : qfalse;
+    }
+    copy = size > 0 ? malloc(size) : NULL;
+    if (!copy) {
+        return qfalse;
+    }
+    memcpy(copy, data, size);
+    Sys_MutexLock(steamP2P.mutex);
+    room = steamP2P.sendHead - steamP2P.sendTail < STEAM_P2P_SEND_SLOTS ? qtrue : qfalse;
+    if (room) {
+        packet = &steamP2P.outgoing[steamP2P.sendHead % STEAM_P2P_SEND_SLOTS];
+        packet->self = self;
+        packet->to = to;
+        packet->size = (unsigned int)size;
+        packet->type = type;
+        packet->channel = channel;
+        packet->data = copy;
+        steamP2P.sendHead++;
+    }
+    Sys_MutexUnlock(steamP2P.mutex);
+    if (!room) {
+        free(copy);
+        return qfalse;
+    }
+    Sys_SemaphorePost(steamP2P.wake);
+    return qtrue;
 }
 
 static void Steam_P2PStart(void) {
@@ -3577,6 +3643,12 @@ static void Steam_P2PStart(void) {
             return;
         }
     }
+    if (!steamP2P.wake) {
+        steamP2P.wake = Sys_SemaphoreCreate();
+        if (!steamP2P.wake) {
+            return;
+        }
+    }
     steamP2P.state = 1;
     if (!Sys_ThreadCreate(Steam_P2PThread, NULL)) {
         steamP2P.state = 0;
@@ -3586,6 +3658,7 @@ static void Steam_P2PStart(void) {
 }
 
 static void Steam_P2PStop(void) {
+    steamP2POutgoing_t outgoing;
     steamP2PPacket_t packet;
     int waited;
     int channel;
@@ -3594,6 +3667,7 @@ static void Steam_P2PStop(void) {
         return;
     }
     steamP2P.state = 2;
+    Sys_SemaphorePost(steamP2P.wake);
     for (waited = 0; steamP2P.state != 3 && waited < 2000; waited++) {
         Sys_Sleep(1);
     }
@@ -3601,6 +3675,9 @@ static void Steam_P2PStop(void) {
         while (Steam_P2PPop(channel, &packet)) {
             free(packet.data);
         }
+    }
+    while (Steam_P2PNextOutgoing(&outgoing)) {
+        free(outgoing.data);
     }
     steamP2P.active = qfalse;
 }
@@ -3611,10 +3688,7 @@ qboolean Steam_P2PSend(uint64_t to, const void* data, int size, qboolean asServe
     if (!self || !st.SendP2PPacket || !to) {
         return qfalse;
     }
-    return st.SendP2PPacket(self, to, data, (unsigned int)size, STEAM_P2P_UNRELIABLE,
-                            STEAM_VOICE_CHANNEL)
-               ? qtrue
-               : qfalse;
+    return Steam_P2PDeliver(self, to, data, size, STEAM_P2P_UNRELIABLE, STEAM_VOICE_CHANNEL);
 }
 
 int Steam_P2PReceive(void* buffer, int maxSize, uint64_t* from, qboolean asServer) {
@@ -3754,8 +3828,7 @@ void Steam_P2PHello(uint64_t to, qboolean asServer) {
     static const char hello[] = "quakezero voice keepalive";
 
     if (self && st.SendP2PPacket && to) {
-        st.SendP2PPacket(self, to, hello, (unsigned int)sizeof(hello), STEAM_P2P_RELIABLE,
-                         STEAM_P2P_HELLO_CHANNEL);
+        Steam_P2PDeliver(self, to, hello, sizeof(hello), STEAM_P2P_RELIABLE, STEAM_P2P_HELLO_CHANNEL);
     }
 }
 

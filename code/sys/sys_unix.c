@@ -610,8 +610,15 @@ void* Sys_SemaphoreCreate(void) {
     sysSemaphore_t* semaphore = (sysSemaphore_t*)calloc(1, sizeof(sysSemaphore_t));
 
     if (semaphore) {
+        pthread_condattr_t attributes;
+
+        pthread_condattr_init(&attributes);
+#ifndef __APPLE__
+        pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
+#endif
         pthread_mutex_init(&semaphore->mutex, NULL);
-        pthread_cond_init(&semaphore->cond, NULL);
+        pthread_cond_init(&semaphore->cond, &attributes);
+        pthread_condattr_destroy(&attributes);
     }
     return semaphore;
 }
@@ -633,6 +640,31 @@ void Sys_SemaphoreWait(void* handle) {
         pthread_cond_wait(&semaphore->cond, &semaphore->mutex);
     }
     semaphore->count--;
+    pthread_mutex_unlock(&semaphore->mutex);
+}
+
+void Sys_SemaphoreWaitFor(void* handle, int msec) {
+    sysSemaphore_t* semaphore = (sysSemaphore_t*)handle;
+    struct timespec limit = {0, 0};
+
+#ifndef __APPLE__
+    clock_gettime(CLOCK_MONOTONIC, &limit);
+#endif
+    limit.tv_nsec += (long)(msec % 1000) * 1000000L;
+    limit.tv_sec += msec / 1000 + limit.tv_nsec / 1000000000L;
+    limit.tv_nsec %= 1000000000L;
+
+    pthread_mutex_lock(&semaphore->mutex);
+    if (semaphore->count <= 0) {
+#ifdef __APPLE__
+        pthread_cond_timedwait_relative_np(&semaphore->cond, &semaphore->mutex, &limit);
+#else
+        pthread_cond_timedwait(&semaphore->cond, &semaphore->mutex, &limit);
+#endif
+    }
+    if (semaphore->count > 0) {
+        semaphore->count--;
+    }
     pthread_mutex_unlock(&semaphore->mutex);
 }
 

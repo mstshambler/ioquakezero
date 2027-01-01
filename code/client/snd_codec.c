@@ -89,10 +89,6 @@ static void* S_CodecGetSound(const char* filename, snd_info_t* info) {
 void S_CodecInit() {
     codecs = NULL;
 
-#ifdef USE_CODEC_OPUS
-    S_CodecRegister(&opus_codec);
-#endif
-
     S_CodecRegister(&wav_codec);
 
 #ifdef USE_CODEC_VORBIS

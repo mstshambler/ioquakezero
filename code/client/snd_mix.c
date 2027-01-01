@@ -110,8 +110,8 @@ void S_MixFilter(void) {
     Com_Memset(mixIn, 0, sizeof(mixIn));
 }
 
-static float S_ClampSample(float val) {
-    return val > PAINT_MAX ? PAINT_MAX : val < -1.0f ? -1.0f : val;
+static float S_ClampEffects(float effects, float stream) {
+    return MAX(-1.0f, MIN(PAINT_MAX, effects + stream)) - stream;
 }
 
 static void S_TransferPaintBuffer(float* out, int count) {
@@ -125,8 +125,8 @@ static void S_TransferPaintBuffer(float* out, int count) {
     }
 
     for (i = 0; i < count; i++) {
-        left[i] = S_ClampSample(paintbuffer[i].left * PAINT_SCALE);
-        right[i] = S_ClampSample(paintbuffer[i].right * PAINT_SCALE);
+        left[i] = S_ClampEffects(paintbuffer[i].left * PAINT_SCALE, streambuffer[i].left * PAINT_SCALE);
+        right[i] = S_ClampEffects(paintbuffer[i].right * PAINT_SCALE, streambuffer[i].right * PAINT_SCALE);
     }
     for (i = 0; i < 2; i++) {
         S_Convolve(mixCoef, MIX_TAPS, mixIn[i], count, mixOut[i]);
@@ -135,13 +135,13 @@ static void S_TransferPaintBuffer(float* out, int count) {
 
     if (dma.channels == 1) {
         for (i = 0; i < count; i++) {
-            out[i] = S_ClampSample(mixOut[0][i] + streambuffer[i].left * PAINT_SCALE);
+            out[i] = mixOut[0][i] + streambuffer[i].left * PAINT_SCALE;
         }
         return;
     }
     for (i = 0; i < count; i++) {
-        out[i * 2] = S_ClampSample(mixOut[0][i] + streambuffer[i].left * PAINT_SCALE);
-        out[i * 2 + 1] = S_ClampSample(mixOut[1][i] + streambuffer[i].right * PAINT_SCALE);
+        out[i * 2] = mixOut[0][i] + streambuffer[i].left * PAINT_SCALE;
+        out[i * 2 + 1] = mixOut[1][i] + streambuffer[i].right * PAINT_SCALE;
     }
 }
 
@@ -414,7 +414,7 @@ void S_PaintChannels(float* out, int count) {
         }
     }
 
-    for (i = 0; i < numMixLoops; i++) {
+    for (i = 0; i < numMixLoops; i += mixLoops[i].hrtfMore + 1) {
         channel_t* ch = &mixLoops[i];
         const sfx_t* sc = ch->thesfx;
         int time = s_paintedtime;
@@ -425,7 +425,7 @@ void S_PaintChannels(float* out, int count) {
 
         while (time < end) {
             const int offset = time % sc->soundLength;
-            const int run = MIN(end - time, sc->soundLength - offset);
+            const int run = ch->hrtf ? end - time : MIN(end - time, sc->soundLength - offset);
 
             S_PaintChannel(ch, sc, &gain, run, offset, time - s_paintedtime, qtrue);
             time += run;

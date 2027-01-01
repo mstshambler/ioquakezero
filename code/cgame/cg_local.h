@@ -980,6 +980,9 @@ typedef struct {
     qhandle_t gibForearm;
     qhandle_t gibIntestine;
     qhandle_t gibLeg;
+    qhandle_t gibBrightShader;
+    qhandle_t gibDimShader;
+    qhandle_t gibColorShader;
     qhandle_t gibSkull;
     qhandle_t gibBrain;
 
@@ -1704,6 +1707,7 @@ extern vmCvar_t cg_simpleItemsBob;
 extern vmCvar_t cg_simpleItemsHeightOffset;
 extern vmCvar_t cg_simpleItemsRadius;
 extern vmCvar_t cg_simpleItemsBrightness;
+extern vmCvar_t cg_simpleItemsOpacity;
 extern vmCvar_t cg_fov;
 extern vmCvar_t cg_zoomFov;
 extern vmCvar_t cg_thirdPersonRange;
@@ -1722,6 +1726,8 @@ extern vmCvar_t cg_blood;
 
 extern vmCvar_t cg_gibCount;
 extern vmCvar_t cg_gibColor;
+extern vmCvar_t cg_workshopGibsBrightness;
+extern vmCvar_t cg_workshopGibsColor;
 extern vmCvar_t cg_gibJump;
 extern vmCvar_t cg_gibVelocity;
 extern vmCvar_t cg_gibVelocityRandomness;
@@ -1874,6 +1880,7 @@ extern vmCvar_t s_playSoundVolume;
 extern vmCvar_t s_ownJumpVolume;
 extern vmCvar_t s_ownPainVolume;
 extern vmCvar_t cg_ownWeaponSounds;
+extern vmCvar_t cg_forceEnemySounds;
 
 extern vmCvar_t cg_chatbeep;
 extern vmCvar_t cg_teamChatBeep;
@@ -2157,6 +2164,7 @@ void CG_AddRefEntityWithPowerups(refEntity_t* ent, entityState_t* state, int tea
 void CG_NewClientInfo(int clientNum);
 void CG_PrefetchClient(int clientNum, const char* configstring);
 sfxHandle_t CG_CustomSound(int clientNum, const char* soundName);
+void CG_RegisterEnemySounds(void);
 
 qboolean CG_ShouldForceTeamSkin(int viewerTeam, int playerTeam);
 void CG_DomPointMarker(centity_t* cent);

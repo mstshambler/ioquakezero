@@ -5,11 +5,13 @@ icons/ammo_hmgBright
 	{
 		map icons/ammo_hmg.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/ammo_hmg.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -20,11 +22,8 @@ icons/ammo_hmgDim
 	{
 		map icons/ammo_hmg.tga
 		blendfunc blend
-	}
-	{
-		map icons/ammo_hmg.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -35,11 +34,13 @@ icons/ammo_packBright
 	{
 		map icons/ammo_pack.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/ammo_pack.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -50,11 +51,8 @@ icons/ammo_packDim
 	{
 		map icons/ammo_pack.tga
 		blendfunc blend
-	}
-	{
-		map icons/ammo_pack.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -65,11 +63,13 @@ icons/armor_regenBright
 	{
 		map icons/armor_regen.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/armor_regen.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -80,11 +80,8 @@ icons/armor_regenDim
 	{
 		map icons/armor_regen.tga
 		blendfunc blend
-	}
-	{
-		map icons/armor_regen.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -95,11 +92,13 @@ icons/doublerBright
 	{
 		map icons/doubler.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/doubler.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -110,11 +109,8 @@ icons/doublerDim
 	{
 		map icons/doubler.tga
 		blendfunc blend
-	}
-	{
-		map icons/doubler.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -125,11 +121,13 @@ icons/envirosuitBright
 	{
 		map icons/envirosuit.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/envirosuit.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -140,11 +138,8 @@ icons/envirosuitDim
 	{
 		map icons/envirosuit.tga
 		blendfunc blend
-	}
-	{
-		map icons/envirosuit.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -155,11 +150,13 @@ icons/flightBright
 	{
 		map icons/flight.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/flight.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -170,11 +167,8 @@ icons/flightDim
 	{
 		map icons/flight.tga
 		blendfunc blend
-	}
-	{
-		map icons/flight.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -185,11 +179,13 @@ icons/guardBright
 	{
 		map icons/guard.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/guard.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -200,11 +196,8 @@ icons/guardDim
 	{
 		map icons/guard.tga
 		blendfunc blend
-	}
-	{
-		map icons/guard.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -215,11 +208,13 @@ icons/hasteBright
 	{
 		map icons/haste.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/haste.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -230,11 +225,8 @@ icons/hasteDim
 	{
 		map icons/haste.tga
 		blendfunc blend
-	}
-	{
-		map icons/haste.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -245,11 +237,13 @@ icons/icona_bfgBright
 	{
 		map icons/icona_bfg.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_bfg.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -260,11 +254,8 @@ icons/icona_bfgDim
 	{
 		map icons/icona_bfg.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_bfg.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -275,11 +266,13 @@ icons/icona_chaingunBright
 	{
 		map icons/ammo_chaingun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/ammo_chaingun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -290,11 +283,8 @@ icons/icona_chaingunDim
 	{
 		map icons/ammo_chaingun.tga
 		blendfunc blend
-	}
-	{
-		map icons/ammo_chaingun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -305,11 +295,13 @@ icons/icona_grenadeBright
 	{
 		map icons/icona_grenade.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_grenade.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -320,11 +312,8 @@ icons/icona_grenadeDim
 	{
 		map icons/icona_grenade.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_grenade.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -335,11 +324,13 @@ icons/icona_lightningBright
 	{
 		map icons/icona_lightning.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_lightning.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -350,11 +341,8 @@ icons/icona_lightningDim
 	{
 		map icons/icona_lightning.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_lightning.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -365,11 +353,13 @@ icons/icona_machinegunBright
 	{
 		map icons/icona_machinegun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_machinegun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -380,11 +370,8 @@ icons/icona_machinegunDim
 	{
 		map icons/icona_machinegun.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_machinegun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -395,11 +382,13 @@ icons/icona_nailgunBright
 	{
 		map icons/ammo_nailgun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/ammo_nailgun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -410,11 +399,8 @@ icons/icona_nailgunDim
 	{
 		map icons/ammo_nailgun.tga
 		blendfunc blend
-	}
-	{
-		map icons/ammo_nailgun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -425,11 +411,13 @@ icons/icona_plasmaBright
 	{
 		map icons/icona_plasma.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_plasma.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -440,11 +428,8 @@ icons/icona_plasmaDim
 	{
 		map icons/icona_plasma.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_plasma.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -455,11 +440,13 @@ icons/icona_proxlauncherBright
 	{
 		map icons/ammo_proxmine.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/ammo_proxmine.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -470,11 +457,8 @@ icons/icona_proxlauncherDim
 	{
 		map icons/ammo_proxmine.tga
 		blendfunc blend
-	}
-	{
-		map icons/ammo_proxmine.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -485,11 +469,13 @@ icons/icona_railgunBright
 	{
 		map icons/icona_railgun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_railgun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -500,11 +486,8 @@ icons/icona_railgunDim
 	{
 		map icons/icona_railgun.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_railgun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -515,11 +498,13 @@ icons/icona_rocketBright
 	{
 		map icons/icona_rocket.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_rocket.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -530,11 +515,8 @@ icons/icona_rocketDim
 	{
 		map icons/icona_rocket.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_rocket.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -545,11 +527,13 @@ icons/icona_shotgunBright
 	{
 		map icons/icona_shotgun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/icona_shotgun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -560,11 +544,8 @@ icons/icona_shotgunDim
 	{
 		map icons/icona_shotgun.tga
 		blendfunc blend
-	}
-	{
-		map icons/icona_shotgun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -575,11 +556,13 @@ icons/iconh_borbBright
 	{
 		map icons/iconh_borb.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_borb.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -590,11 +573,8 @@ icons/iconh_borbDim
 	{
 		map icons/iconh_borb.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_borb.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -605,11 +585,13 @@ icons/iconh_greenBright
 	{
 		map icons/iconh_green.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_green.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -620,11 +602,8 @@ icons/iconh_greenDim
 	{
 		map icons/iconh_green.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_green.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -635,11 +614,13 @@ icons/iconh_megaBright
 	{
 		map icons/iconh_mega.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_mega.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -650,11 +631,8 @@ icons/iconh_megaDim
 	{
 		map icons/iconh_mega.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_mega.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -665,11 +643,13 @@ icons/iconh_redBright
 	{
 		map icons/iconh_red.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_red.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -680,11 +660,8 @@ icons/iconh_redDim
 	{
 		map icons/iconh_red.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_red.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -695,11 +672,13 @@ icons/iconh_rorbBright
 	{
 		map icons/iconh_rorb.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_rorb.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -710,11 +689,8 @@ icons/iconh_rorbDim
 	{
 		map icons/iconh_rorb.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_rorb.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -725,11 +701,13 @@ icons/iconh_yellowBright
 	{
 		map icons/iconh_yellow.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconh_yellow.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -740,11 +718,8 @@ icons/iconh_yellowDim
 	{
 		map icons/iconh_yellow.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconh_yellow.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -755,11 +730,13 @@ icons/iconr_greenBright
 	{
 		map icons/iconr_green.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconr_green.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -770,11 +747,8 @@ icons/iconr_greenDim
 	{
 		map icons/iconr_green.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconr_green.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -785,11 +759,13 @@ icons/iconr_redBright
 	{
 		map icons/iconr_red.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconr_red.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -800,11 +776,8 @@ icons/iconr_redDim
 	{
 		map icons/iconr_red.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconr_red.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -815,11 +788,13 @@ icons/iconr_shardBright
 	{
 		map icons/iconr_shard.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconr_shard.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -830,11 +805,8 @@ icons/iconr_shardDim
 	{
 		map icons/iconr_shard.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconr_shard.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -845,11 +817,13 @@ icons/iconr_yellowBright
 	{
 		map icons/iconr_yellow.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconr_yellow.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -860,11 +834,8 @@ icons/iconr_yellowDim
 	{
 		map icons/iconr_yellow.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconr_yellow.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -875,11 +846,13 @@ icons/iconw_bfgBright
 	{
 		map icons/iconw_bfg.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_bfg.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -890,11 +863,8 @@ icons/iconw_bfgDim
 	{
 		map icons/iconw_bfg.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_bfg.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -905,11 +875,13 @@ icons/iconw_chaingunBright
 	{
 		map icons/chaingun128.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/chaingun128.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -920,11 +892,8 @@ icons/iconw_chaingunDim
 	{
 		map icons/chaingun128.tga
 		blendfunc blend
-	}
-	{
-		map icons/chaingun128.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -935,11 +904,13 @@ icons/iconw_gauntletBright
 	{
 		map icons/iconw_gauntlet.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_gauntlet.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -950,11 +921,8 @@ icons/iconw_gauntletDim
 	{
 		map icons/iconw_gauntlet.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_gauntlet.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -965,11 +933,13 @@ icons/iconw_grappleBright
 	{
 		map icons/iconw_grapple.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_grapple.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -980,11 +950,8 @@ icons/iconw_grappleDim
 	{
 		map icons/iconw_grapple.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_grapple.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -995,11 +962,13 @@ icons/iconw_grenadeBright
 	{
 		map icons/iconw_grenade.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_grenade.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1010,11 +979,8 @@ icons/iconw_grenadeDim
 	{
 		map icons/iconw_grenade.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_grenade.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1025,11 +991,13 @@ icons/iconw_lightningBright
 	{
 		map icons/iconw_lightning.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_lightning.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1040,11 +1008,8 @@ icons/iconw_lightningDim
 	{
 		map icons/iconw_lightning.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_lightning.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1055,11 +1020,13 @@ icons/iconw_machinegunBright
 	{
 		map icons/iconw_machinegun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_machinegun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1070,11 +1037,8 @@ icons/iconw_machinegunDim
 	{
 		map icons/iconw_machinegun.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_machinegun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1085,11 +1049,13 @@ icons/iconw_nailgunBright
 	{
 		map icons/nailgun128.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/nailgun128.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1100,11 +1066,8 @@ icons/iconw_nailgunDim
 	{
 		map icons/nailgun128.tga
 		blendfunc blend
-	}
-	{
-		map icons/nailgun128.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1115,11 +1078,13 @@ icons/iconw_plasmaBright
 	{
 		map icons/iconw_plasma.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_plasma.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1130,11 +1095,8 @@ icons/iconw_plasmaDim
 	{
 		map icons/iconw_plasma.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_plasma.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1145,11 +1107,13 @@ icons/iconw_proxlauncherBright
 	{
 		map icons/proxmine.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/proxmine.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1160,11 +1124,8 @@ icons/iconw_proxlauncherDim
 	{
 		map icons/proxmine.tga
 		blendfunc blend
-	}
-	{
-		map icons/proxmine.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1175,11 +1136,13 @@ icons/iconw_railgunBright
 	{
 		map icons/iconw_railgun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_railgun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1190,11 +1153,8 @@ icons/iconw_railgunDim
 	{
 		map icons/iconw_railgun.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_railgun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1205,11 +1165,13 @@ icons/iconw_rocketBright
 	{
 		map icons/iconw_rocket.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_rocket.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1220,11 +1182,8 @@ icons/iconw_rocketDim
 	{
 		map icons/iconw_rocket.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_rocket.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1235,11 +1194,13 @@ icons/iconw_shotgunBright
 	{
 		map icons/iconw_shotgun.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/iconw_shotgun.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1250,11 +1211,8 @@ icons/iconw_shotgunDim
 	{
 		map icons/iconw_shotgun.tga
 		blendfunc blend
-	}
-	{
-		map icons/iconw_shotgun.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1265,11 +1223,13 @@ icons/invisBright
 	{
 		map icons/invis.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/invis.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1280,11 +1240,8 @@ icons/invisDim
 	{
 		map icons/invis.tga
 		blendfunc blend
-	}
-	{
-		map icons/invis.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1295,11 +1252,13 @@ icons/invulnerabilityBright
 	{
 		map icons/invulnerability.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/invulnerability.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1310,11 +1269,8 @@ icons/invulnerabilityDim
 	{
 		map icons/invulnerability.tga
 		blendfunc blend
-	}
-	{
-		map icons/invulnerability.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1325,11 +1281,13 @@ icons/kamikazeBright
 	{
 		map icons/kamikaze.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/kamikaze.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1340,11 +1298,8 @@ icons/kamikazeDim
 	{
 		map icons/kamikaze.tga
 		blendfunc blend
-	}
-	{
-		map icons/kamikaze.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1355,11 +1310,13 @@ icons/key_goldBright
 	{
 		map icons/key_gold.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/key_gold.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1370,11 +1327,8 @@ icons/key_goldDim
 	{
 		map icons/key_gold.tga
 		blendfunc blend
-	}
-	{
-		map icons/key_gold.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1385,11 +1339,13 @@ icons/key_silverBright
 	{
 		map icons/key_silver.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/key_silver.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1400,11 +1356,8 @@ icons/key_silverDim
 	{
 		map icons/key_silver.tga
 		blendfunc blend
-	}
-	{
-		map icons/key_silver.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1415,11 +1368,13 @@ icons/medkitBright
 	{
 		map icons/medkit.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/medkit.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1430,11 +1385,8 @@ icons/medkitDim
 	{
 		map icons/medkit.tga
 		blendfunc blend
-	}
-	{
-		map icons/medkit.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1445,11 +1397,13 @@ icons/quadBright
 	{
 		map icons/quad.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/quad.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1460,11 +1414,8 @@ icons/quadDim
 	{
 		map icons/quad.tga
 		blendfunc blend
-	}
-	{
-		map icons/quad.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1475,11 +1426,13 @@ icons/regenBright
 	{
 		map icons/regen.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/regen.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1490,11 +1443,8 @@ icons/regenDim
 	{
 		map icons/regen.tga
 		blendfunc blend
-	}
-	{
-		map icons/regen.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1505,11 +1455,13 @@ icons/scoutBright
 	{
 		map icons/scout.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/scout.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1520,11 +1472,8 @@ icons/scoutDim
 	{
 		map icons/scout.tga
 		blendfunc blend
-	}
-	{
-		map icons/scout.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1535,11 +1484,13 @@ icons/teleporterBright
 	{
 		map icons/teleporter.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/teleporter.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1550,11 +1501,8 @@ icons/teleporterDim
 	{
 		map icons/teleporter.tga
 		blendfunc blend
-	}
-	{
-		map icons/teleporter.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1565,11 +1513,13 @@ icons/weap_hmgBright
 	{
 		map icons/weap_hmg.tga
 		blendfunc blend
+		alphagen vertex
 	}
 	{
 		map icons/weap_hmg.tga
 		blendfunc GL_SRC_ALPHA GL_ONE
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }
 
@@ -1580,10 +1530,7 @@ icons/weap_hmgDim
 	{
 		map icons/weap_hmg.tga
 		blendfunc blend
-	}
-	{
-		map icons/weap_hmg.tga
-		blendfunc GL_ZERO GL_ONE_MINUS_SRC_ALPHA
-		alphagen entity
+		rgbgen vertex
+		alphagen vertex
 	}
 }

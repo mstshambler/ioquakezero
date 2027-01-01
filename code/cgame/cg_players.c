@@ -36,6 +36,36 @@ char* cg_customSoundNames[MAX_CUSTOM_SOUNDS] = {
     "*fall1.wav",
     "*taunt.wav"};
 
+static sfxHandle_t cg_enemySounds[MAX_CUSTOM_SOUNDS];
+
+void CG_RegisterEnemySounds(void) {
+    char model[MAX_QPATH];
+    int i;
+
+    memset(cg_enemySounds, 0, sizeof(cg_enemySounds));
+    Q_strncpyz(model, cg_forceEnemySounds.string, sizeof(model));
+    model[strcspn(model, "/")] = '\0';
+    for (i = 0; model[0] && i < MAX_CUSTOM_SOUNDS && cg_customSoundNames[i]; i++) {
+        const char* name = va("sound/player/%s/%s", model, cg_customSoundNames[i] + 1);
+
+        if (trap_FS_FOpenFile(name, NULL, FS_READ) > 0) {
+            cg_enemySounds[i] = trap_S_RegisterSound(name, qfalse);
+        }
+    }
+}
+
+static qboolean CG_UsesEnemySounds(int clientNum) {
+    int viewer = cg.predictedPlayerState.clientNum;
+    team_t team = cgs.clientinfo[viewer].team;
+
+    if (!cg_forceEnemySounds.string[0] || clientNum == viewer || cgs.playermodelOverride[0] ||
+        (cgs.gametype == GT_RR && (cgs.customSettings & 0x4000000))) {
+        return qfalse;
+    }
+    return cgs.gametype < GT_TEAM ||
+           ((team == TEAM_RED || team == TEAM_BLUE) && cgs.clientinfo[clientNum].team != team);
+}
+
 sfxHandle_t CG_CustomSound(int clientNum, const char* soundName) {
     clientInfo_t* ci;
     int i;
@@ -51,6 +81,9 @@ sfxHandle_t CG_CustomSound(int clientNum, const char* soundName) {
 
     for (i = 0; i < MAX_CUSTOM_SOUNDS && cg_customSoundNames[i]; i++) {
         if (!strcmp(soundName, cg_customSoundNames[i])) {
+            if (cg_enemySounds[i] && CG_UsesEnemySounds(clientNum)) {
+                return cg_enemySounds[i];
+            }
             return ci->sounds[i];
         }
     }

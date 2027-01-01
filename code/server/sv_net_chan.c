@@ -109,6 +109,7 @@ void SV_Netchan_FreeQueue(client_t* client) {
 
     client->netchan_start_queue = NULL;
     client->netchan_end_queue = &client->netchan_start_queue;
+    client->netchan_queue_len = 0;
 }
 
 void SV_Netchan_TransmitNextInQueue(client_t* client) {
@@ -128,6 +129,7 @@ void SV_Netchan_TransmitNextInQueue(client_t* client) {
     } else
         Com_DPrintf("#462 Netchan_TransmitNextFragment: remaining queued message\n");
 
+    client->netchan_queue_len--;
     Z_Free(netbuf);
 }
 
@@ -148,6 +150,11 @@ void SV_Netchan_Transmit(client_t* client, msg_t* msg) {
 
     if (client->netchan.unsentFragments || client->netchan_start_queue) {
         netchan_buffer_t* netbuf;
+
+        if (client->netchan_queue_len >= MAX_QUEUED_MESSAGES) {
+            SV_DropClient(client, "Too many queued messages");
+            return;
+        }
         Com_DPrintf("#462 SV_Netchan_Transmit: unsent fragments, stacked\n");
         netbuf = (netchan_buffer_t*)Z_Malloc(sizeof(netchan_buffer_t));
         MSG_Copy(&netbuf->msg, netbuf->msgBuffer, sizeof(netbuf->msgBuffer), msg);
@@ -156,6 +163,7 @@ void SV_Netchan_Transmit(client_t* client, msg_t* msg) {
         netbuf->next = NULL;
         *client->netchan_end_queue = netbuf;
         client->netchan_end_queue = &(*client->netchan_end_queue)->next;
+        client->netchan_queue_len++;
     } else {
         SV_Netchan_Encode(client, msg, client->lastClientCommandString);
         Netchan_Transmit(&client->netchan, msg->cursize, msg->data);

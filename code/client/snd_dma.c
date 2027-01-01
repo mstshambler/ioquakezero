@@ -356,12 +356,12 @@ void S_SpatializeOrigin(vec3_t origin, int master_vol, int* left_vol, int* right
         *left_vol = 0;
 }
 
-static void S_HrtfAim(channel_t* ch, hrtfState_t* st, int entnum, vec3_t origin, qboolean hrtf) {
+static void S_HrtfAim(channel_t* ch, hrtfState_t* st, int entnum, vec3_t origin, qboolean hrtf, qboolean loop) {
     vec3_t source_vec;
     vec_t dist;
 
     ch->hrtf = NULL;
-    if (!hrtf || entnum == listener_number) {
+    if (!hrtf || (entnum == listener_number && !loop)) {
         return;
     }
 
@@ -371,7 +371,9 @@ static void S_HrtfAim(channel_t* ch, hrtfState_t* st, int entnum, vec3_t origin,
         return;
     }
 
-    if (dist < 1.0f) {
+    if (entnum == listener_number) {
+        VectorClear(ch->hrtfDir);
+    } else if (dist < 1.0f) {
         VectorSet(ch->hrtfDir, 1.0f, 0.0f, 0.0f);
     } else {
         VectorRotate(source_vec, listener_axis, ch->hrtfDir);
@@ -405,7 +407,7 @@ static void S_SpatializeChannel(channel_t* ch, int inwater, qboolean hrtf) {
     }
 
     S_SpatializeOrigin(origin, 127, &ch->leftvol, &ch->rightvol);
-    S_HrtfAim(ch, &s_channelHrtf[ch - s_channels], ch->entnum, origin, hrtf);
+    S_HrtfAim(ch, &s_channelHrtf[ch - s_channels], ch->entnum, origin, hrtf, qfalse);
 }
 
 static channel_t* S_PickChannel(int entityNum, const sfx_t* sfx, int time) {
@@ -653,7 +655,7 @@ void S_Base_AddRealLoopingSound(int entityNum, const vec3_t origin, const vec3_t
 }
 
 static void S_AddLoopSounds(qboolean hrtf) {
-    int i, j, k, time;
+    int i, j, time;
     int left_total, right_total, left, right;
     channel_t* ch;
     loopSound_t *loop, *loop2;
@@ -663,39 +665,62 @@ static void S_AddLoopSounds(qboolean hrtf) {
 
     time = Com_Milliseconds();
 
+    loopFrame++;
     if (hrtf) {
-        for (k = 0; k < numLoops; k++) {
-            i = loopList[k];
-            loop = &loopSounds[i];
-            if (!loop->active) {
+        for (i = 0; i < numLoops && numLoopChannels < MAX_CHANNELS; i++) {
+            const int first = numLoopChannels;
+            int total;
+
+            loop = &loopSounds[loopList[i]];
+            if (!loop->active || loop->mergeFrame == loopFrame) {
                 continue;
             }
 
-            S_SpatializeOrigin(loop->origin, 127, &left, &right);
-            loop->sfx->lastTimeUsed = time;
-            if (left == 0 && right == 0) {
+            left_total = right_total = 0;
+            for (j = i; j < numLoops && numLoopChannels < MAX_CHANNELS; j++) {
+                loop2 = &loopSounds[loopList[j]];
+                if (j > i && (!loop2->active || loop->doppler || loop2->doppler || loop2->sfx != loop->sfx)) {
+                    continue;
+                }
+                loop2->mergeFrame = loopFrame;
+
+                S_SpatializeOrigin(loop2->origin, 127, &left, &right);
+                loop2->sfx->lastTimeUsed = time;
+                if (left == 0 && right == 0) {
+                    continue;
+                }
+
+                ch = &loop_channels[numLoopChannels];
+                S_HrtfAim(ch, &loop2->hrtf, loopList[j], loop2->origin, qtrue, qtrue);
+                if (!ch->hrtf) {
+                    continue;
+                }
+                ch->id = loop2->id;
+                ch->leftvol = left;
+                ch->rightvol = right;
+                ch->thesfx = loop2->sfx;
+                ch->doppler = loop2->doppler;
+                ch->dopplerScale = loop2->dopplerScale;
+                ch->oldDopplerScale = loop2->oldDopplerScale;
+                ch->mixed = &loop2->mixed;
+                ch->hrtfMore = 0;
+                left_total += left;
+                right_total += right;
+                numLoopChannels++;
+            }
+            if (numLoopChannels == first) {
                 continue;
             }
 
-            ch = &loop_channels[numLoopChannels];
-            ch->id = loop->id;
-            ch->leftvol = left;
-            ch->rightvol = right;
-            ch->thesfx = loop->sfx;
-            ch->doppler = loop->doppler;
-            ch->dopplerScale = loop->dopplerScale;
-            ch->oldDopplerScale = loop->oldDopplerScale;
-            ch->mixed = &loop->mixed;
-            S_HrtfAim(ch, &loop->hrtf, i, loop->origin, qtrue);
-            numLoopChannels++;
-            if (numLoopChannels == MAX_CHANNELS) {
-                return;
+            loop_channels[first].hrtfMore = numLoopChannels - first - 1;
+            total = MAX(left_total, right_total);
+            for (j = first; total > 255 && j < numLoopChannels; j++) {
+                loop_channels[j].hrtfGain *= 255.0f / total;
             }
         }
         return;
     }
 
-    loopFrame++;
     for (i = 0; i < numLoops; i++) {
         loop = &loopSounds[loopList[i]];
         if (!loop->active || loop->mergeFrame == loopFrame) {
@@ -739,6 +764,7 @@ static void S_AddLoopSounds(qboolean hrtf) {
         ch->oldDopplerScale = loop->oldDopplerScale;
         ch->mixed = loop->doppler ? &loop->mixed : &loop->sfx->mixed;
         ch->hrtf = NULL;
+        ch->hrtfMore = 0;
         numLoopChannels++;
         if (numLoopChannels == MAX_CHANNELS) {
             return;

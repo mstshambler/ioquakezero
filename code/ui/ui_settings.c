@@ -2313,6 +2313,11 @@ static void ST_PlayOption(const stCvar_t* cv, int option) {
     int beep = cv->options == stOpts_cg_killbeep ? atoi(cv->options[option].value) : 0;
     char volume[16];
 
+    if (cv->options == stOpts_cg_forceEnemySounds && cv->options[option].value[0]) {
+        trap_S_StartLocalSound(trap_S_RegisterSound(va("sound/player/%s/pain50_1.wav", cv->options[option].value), qfalse),
+                               CHAN_LOCAL_SOUND);
+        return;
+    }
     if (beep < 1 || beep > NUM_KILL_BEEPS) {
         return;
     }
